@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/auth-server";
 import { School } from "@/models/School";
 import { Admin } from "@/models/Admin";
+import { recordSchoolLicenseChange } from "@/lib/partners/tracking";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^\d{10}$/;
@@ -67,10 +68,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       });
     }
 
+    const previousEndDate = school.license?.endDate ?? null;
     if (license) {
       Object.assign(school.license, license);
     }
     await school.save();
+
+    // Partner Program: a license extended (renewed) for a partner-referred
+    // school may earn its partner a commission. Never throws.
+    if (license) await recordSchoolLicenseChange({ schoolId: school._id, previousEndDate, license });
 
     if (school.adminUserId) {
       await Admin.findByIdAndUpdate(school.adminUserId, {

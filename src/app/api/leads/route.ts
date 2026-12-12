@@ -3,7 +3,8 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { sendMail } from "@/lib/mail";
-import { escapeHtml, supportInbox } from "@/lib/bugReports/emails";
+import { supportInbox } from "@/lib/bugReports/emails";
+import { emailRows, escapeHtml, renderEmail } from "@/lib/email/template";
 import { Lead } from "@/models/Lead";
 
 // POST /api/leads -- public homepage enquiries (no auth).
@@ -104,12 +105,16 @@ export async function POST(req: Request) {
             : "Newsletter sign-up";
       const heading =
         input.kind === "demo" ? "New demo request" : input.kind === "contact" ? "New contact form message" : "New newsletter sign-up";
-      const html = `<div style="font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#101828">
-<h2 style="margin:0 0 12px;color:#1F6FA6">${heading}</h2>
-<table cellpadding="8" style="border-collapse:collapse;border:1px solid #e4e7ec">${rows
-        .map(([k, v]) => `<tr><td style="background:#f8fbfe;color:#667085;font-size:13px">${escapeHtml(k)}</td><td style="font-weight:600;font-size:14px">${escapeHtml(v)}</td></tr>`)
-        .join("")}</table>
-<p style="font-size:12px;color:#667085">Lead #${escapeHtml(String(lead._id))} · ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p></div>`;
+      const html = renderEmail({
+        preheader: subject,
+        eyebrow: "Website enquiry",
+        heading,
+        tone: "info",
+        body:
+          emailRows(rows as [string, string][]) +
+          `<p style="margin:0;font-size:12.5px;color:#757a99">Lead #${escapeHtml(String(lead._id))} · ${escapeHtml(new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }))} IST</p>`,
+        footerNote: "Sent by the enquiry forms on the EduNivo website.",
+      });
       sendMail(to, subject, html).catch((err) =>
         console.warn("[leads] notification email failed:", err instanceof Error ? err.message : err),
       );

@@ -5,7 +5,7 @@ import { Columns3, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
@@ -45,13 +45,16 @@ export function ColumnsMenu<T>({ columns, hidden, onToggle }: { columns: Column<
         <Columns3 /> <span className="hidden sm:inline">Columns</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52 rounded-xl">
-        <DropdownMenuLabel>Show columns</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {columns.filter((c) => !c.pinned).map((c) => (
-          <DropdownMenuCheckboxItem key={c.id} checked={!hidden.has(c.id)} onCheckedChange={() => onToggle(c.id)}>
-            {c.header}
-          </DropdownMenuCheckboxItem>
-        ))}
+        {/* base-ui requires a group label to sit inside a Menu.Group; without it the menu throws on open. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {columns.filter((c) => !c.pinned).map((c) => (
+            <DropdownMenuCheckboxItem key={c.id} checked={!hidden.has(c.id)} onCheckedChange={() => onToggle(c.id)}>
+              {c.header}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

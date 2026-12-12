@@ -8,6 +8,7 @@ import { Student } from "@/models/Student";
 import { Parent } from "@/models/Parent";
 import { escapeRegex, generatePassword, hashPassword } from "@/lib/helpers";
 import { computeNaturalAcademicYear } from "@/lib/academicYear";
+import { attributeNewSchool } from "@/lib/partners/tracking";
 
 const MONTHS_FULL = [
   "January", "February", "March", "April", "May", "June",
@@ -168,6 +169,17 @@ export async function POST(req: Request) {
 
     school.adminUserId = admin._id;
     await school.save();
+
+    // Partner Program: credit the referring partner, if any (optional
+    // body.partnerCode, or a referral registration with this admin email).
+    // Self-contained and never throws, so registration is unaffected.
+    await attributeNewSchool({
+      schoolId: school._id,
+      schoolName: school.name,
+      adminEmail: adminEmailLower,
+      partnerCode: body.partnerCode,
+      totalAmount: school.license.totalAmount,
+    });
 
     return NextResponse.json(
       {

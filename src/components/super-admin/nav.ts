@@ -1,5 +1,6 @@
 import {
-  Archive, Bug, Crown, LayoutDashboard, LifeBuoy, School, Settings2, ShieldCheck, type LucideIcon,
+  Archive, Banknote, BarChart3, Bug, ClipboardList, Coins, Crown, Handshake, Inbox, LayoutDashboard, LifeBuoy, Megaphone, School, Settings2,
+  ShieldCheck, TicketPercent, TicketPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 
 // Super Admin navigation -- the single source for the sidebar, breadcrumbs
@@ -66,6 +67,25 @@ export const SA_NAV_GROUPS: SaNavGroup[] = [
       { href: "/super-admin/tickets/archive", label: "Solved Archive", icon: Archive, description: "Past fixes, searchable", hidden: true },
       { href: "/super-admin/tickets/settings", label: "Ticket Settings", icon: Settings2, description: "Retention and upload limits", hidden: true },
       { href: "/super-admin/report-bug", label: "Report a Bug", icon: Bug, description: "File a ticket as System Administrator", hidden: true },
+    ],
+  },
+  {
+    // Creator & Influencer Partner Program (isolated module: components/partners, lib/partners).
+    id: "partners",
+    label: "Partner Management",
+    icon: Handshake,
+    items: [
+      { href: "/super-admin/partners", label: "Dashboard", icon: LayoutDashboard, description: "Partner program overview and alerts", exact: true },
+      { href: "/super-admin/partners/applications", label: "Applications", icon: ClipboardList, description: "Review creators who applied to partner" },
+      { href: "/super-admin/partners/influencers", label: "Influencers", icon: UsersRound, description: "Approved partners, their schools and earnings" },
+      { href: "/super-admin/partners/promo-codes", label: "Promo Codes", icon: TicketPercent, description: "Partner codes, discounts and commission" },
+      { href: "/super-admin/partners/code-requests", label: "Code Requests", icon: TicketPlus, description: "Extra promo codes partners asked for" },
+      { href: "/super-admin/partners/campaigns", label: "Campaigns", icon: Megaphone, description: "Campaigns, assigned codes and partners" },
+      { href: "/super-admin/partners/analytics", label: "Analytics", icon: BarChart3, description: "Funnel, revenue and top performers" },
+      { href: "/super-admin/partners/commissions", label: "Commissions", icon: Coins, description: "Approve and track partner commission" },
+      { href: "/super-admin/partners/withdrawals", label: "Withdraw Requests", icon: Banknote, description: "Partner payout requests" },
+      { href: "/super-admin/partners/settings", label: "Settings", icon: Settings2, description: "Partner program defaults and rules" },
+      { href: "/super-admin/partners/registrations", label: "School Registrations", icon: Inbox, description: "School sign-ups from referral links", hidden: true },
     ],
   },
   {
