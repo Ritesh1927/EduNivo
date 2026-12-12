@@ -1,6 +1,6 @@
 import {
   Archive, Banknote, BarChart3, Bug, ClipboardList, Coins, Crown, Handshake, Inbox, LayoutDashboard, LifeBuoy, Megaphone, School, Settings2,
-  ShieldCheck, TicketPercent, TicketPlus, UsersRound, type LucideIcon,
+  Globe, PresentationIcon, ShieldCheck, TicketPercent, TicketPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 
 // Super Admin navigation -- the single source for the sidebar, breadcrumbs
@@ -16,7 +16,7 @@ export interface SaNavItem {
   exact?: boolean;
   /** Extra paths that belong to this item (e.g. ticket detail pages). */
   matches?: RegExp;
-  badge?: "ticketsUnread";
+  badge?: "ticketsUnread" | "leadsNew";
   /** Not shown in the sidebar (still used by breadcrumbs and the command palette). */
   hidden?: boolean;
 }
@@ -44,6 +44,20 @@ export const SA_NAV_GROUPS: SaNavGroup[] = [
     items: [
       { href: "/super-admin/schools", label: "Schools", icon: School, description: "Register, edit, renew and manage schools" },
       { href: "/super-admin/plans", label: "Subscription Plans", icon: Crown, description: "Pricing, free users and features per plan" },
+    ],
+  },
+  {
+    id: "website",
+    label: "Website",
+    icon: Globe,
+    items: [
+      {
+        href: "/super-admin/leads",
+        label: "Demo Requests",
+        icon: PresentationIcon,
+        description: "Demo requests, contact messages and newsletter sign-ups from the website",
+        badge: "leadsNew",
+      },
     ],
   },
   {

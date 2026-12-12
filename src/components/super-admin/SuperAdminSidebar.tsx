@@ -14,6 +14,8 @@ interface SidebarProps {
   onToggleCollapsed?: () => void;
   variant: "desktop" | "drawer";
   unreadTickets: number;
+  /** New website demo requests / contact messages not yet followed up. */
+  newLeads?: number;
   adminName: string;
   adminEmail: string;
   onNavigate?: () => void;
@@ -26,7 +28,7 @@ interface SidebarProps {
  * Sections are collapsible; the one holding the current page starts open.
  */
 export function SuperAdminSidebar({
-  collapsed: collapsedProp, onToggleCollapsed, variant, unreadTickets, adminName, adminEmail, onNavigate, onLogout,
+  collapsed: collapsedProp, onToggleCollapsed, variant, unreadTickets, newLeads = 0, adminName, adminEmail, onNavigate, onLogout,
 }: SidebarProps) {
   const pathname = usePathname();
   const collapsed = variant === "desktop" && collapsedProp;
@@ -85,7 +87,7 @@ export function SuperAdminSidebar({
               <div className="grid transition-[grid-template-rows] duration-200 ease-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
                 <div className="space-y-0.5 overflow-hidden">
                   {group.items.filter((item) => !item.hidden).map((item) => (
-                    <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} unreadTickets={unreadTickets} onNavigate={onNavigate} />
+                    <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} unreadTickets={unreadTickets} newLeads={newLeads} onNavigate={onNavigate} />
                   ))}
                 </div>
               </div>
@@ -123,16 +125,18 @@ export function SuperAdminSidebar({
 }
 
 function NavLink({
-  item, pathname, collapsed, unreadTickets, onNavigate,
+  item, pathname, collapsed, unreadTickets, newLeads = 0, onNavigate,
 }: {
   item: SaNavItem;
   pathname: string;
   collapsed: boolean;
   unreadTickets: number;
+  newLeads?: number;
   onNavigate?: () => void;
 }) {
   const active = isNavItemActive(item, pathname);
-  const badge = item.badge === "ticketsUnread" && unreadTickets > 0 ? (unreadTickets > 99 ? "99+" : String(unreadTickets)) : null;
+  const count = item.badge === "ticketsUnread" ? unreadTickets : item.badge === "leadsNew" ? newLeads : 0;
+  const badge = count > 0 ? (count > 99 ? "99+" : String(count)) : null;
 
   const link = (
     <Link

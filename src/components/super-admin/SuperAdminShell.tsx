@@ -10,7 +10,7 @@ import { saRequest } from "@/lib/superAdminApi";
 import { SuperAdminSidebar } from "./SuperAdminSidebar";
 import { SuperAdminHeader } from "./SuperAdminHeader";
 import { CommandPalette } from "./CommandPalette";
-import { TICKETS_UNREAD_CHANGED_EVENT } from "./events";
+import { LEADS_CHANGED_EVENT, TICKETS_UNREAD_CHANGED_EVENT } from "./events";
 import { pageTitleFor } from "./nav";
 
 const COLLAPSED_KEY = "edunivo_sa_sidebar_collapsed";
@@ -48,6 +48,8 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const previousUnread = useRef<number | null>(null);
+  const [newLeads, setNewLeads] = useState(0);
+  const previousLeads = useRef<number | null>(null);
 
   // Theme applies to the whole document while inside the console (dialogs
   // and toasts render in portals), and is removed again on the way out so
@@ -117,6 +119,33 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, [router, pathname]);
 
+  // Live count of new website demo requests / contact messages.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      saRequest<{ data: { new: number } }>("/superadmin/leads/stats")
+        .then((r) => {
+          const count = r.data.new;
+          if (previousLeads.current !== null && count > previousLeads.current) {
+            const added = count - previousLeads.current;
+            toast.info(`${added} new demo request${added > 1 ? "s" : ""} from the website`, {
+              action: { label: "View", onClick: () => router.push("/super-admin/leads") },
+            });
+          }
+          previousLeads.current = count;
+          setNewLeads(count);
+        })
+        .catch(() => {});
+    };
+    check();
+    const id = window.setInterval(check, UNREAD_POLL_MS);
+    window.addEventListener(LEADS_CHANGED_EVENT, check);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener(LEADS_CHANGED_EVENT, check);
+    };
+  }, [router]);
+
   const logout = () => {
     clearSuperAdminAuth();
     router.push("/super-admin/login");
@@ -138,6 +167,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
             collapsed={collapsed}
             onToggleCollapsed={toggleCollapsed}
             unreadTickets={unread}
+            newLeads={newLeads}
             adminName={adminName}
             adminEmail={adminEmail}
             onLogout={logout}
@@ -152,6 +182,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
               variant="drawer"
               collapsed={false}
               unreadTickets={unread}
+              newLeads={newLeads}
               adminName={adminName}
               adminEmail={adminEmail}
               onNavigate={() => setDrawerOpen(false)}

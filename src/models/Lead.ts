@@ -13,8 +13,16 @@ export interface ILead extends Document {
   message: string;
   ipAddress: string;
   userAgent: string;
+  /** Follow-up stage, set by a Super Admin. Older records without it count as "new". */
+  status: LeadStatus;
+  notes: string;
+  handledByName: string;
+  statusUpdatedAt: Date | null;
   createdAt: Date;
 }
+
+export const LEAD_STATUSES = ["new", "contacted", "demo_scheduled", "converted", "closed"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 const leadSchema = new Schema<ILead>(
   {
@@ -28,10 +36,15 @@ const leadSchema = new Schema<ILead>(
     message: { type: String, default: "" },
     ipAddress: { type: String, default: "" },
     userAgent: { type: String, default: "" },
+    status: { type: String, enum: LEAD_STATUSES, default: "new" },
+    notes: { type: String, default: "" },
+    handledByName: { type: String, default: "" },
+    statusUpdatedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
 leadSchema.index({ kind: 1, createdAt: -1 });
+leadSchema.index({ status: 1, kind: 1 });
 
 export const Lead: Model<ILead> = mongoose.models.Lead || mongoose.model<ILead>("Lead", leadSchema);
