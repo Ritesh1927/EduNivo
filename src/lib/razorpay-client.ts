@@ -43,7 +43,10 @@ interface RazorpayOptions {
   currency: string;
   name: string;
   description?: string;
+  /** Logo shown in the checkout header (must be an https URL). */
+  image?: string;
   order_id: string;
+  notes?: Record<string, string>;
   handler: (response: RazorpayCheckoutResult) => void;
   prefill?: { name?: string; email?: string };
   theme?: { color?: string };

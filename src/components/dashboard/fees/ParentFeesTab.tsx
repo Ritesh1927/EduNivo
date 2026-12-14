@@ -149,6 +149,10 @@ export default function ParentFeesTab() {
   const [loadingViewYear, setLoadingViewYear] = useState(false);
   const [schoolYears, setSchoolYears] = useState<{ currentYear: string; pastYears: string[] }>({ currentYear: "", pastYears: [] });
   const [payoutActive, setPayoutActive] = useState(true); // optimistic until branding loads, so the button isn't disabled on a flash of missing data
+  // The school is the payee: its money goes straight to its own bank account
+  // via Razorpay Route, so its details are shown wherever the parent pays
+  // (Razorpay's payer-payee transparency requirement).
+  const [payee, setPayee] = useState<{ name: string; address: string; phone: string; email: string; logo: string }>({ name: "", address: "", phone: "", email: "", logo: "" });
 
   useEffect(() => {
     const token = getToken();
@@ -160,6 +164,13 @@ export default function ParentFeesTab() {
           pastYears: res.data.settings?.pastAcademicYears || [],
         });
         setPayoutActive(res.data.settings?.payments?.payoutStatus === "active");
+        setPayee({
+          name: res.data.schoolName || "",
+          address: res.data.schoolAddress || "",
+          phone: res.data.schoolPhone || "",
+          email: res.data.schoolEmail || "",
+          logo: res.data.logo || "",
+        });
       })
       .catch(() => {});
   }, []);
@@ -419,9 +430,11 @@ export default function ParentFeesTab() {
         key: keyId,
         amount: Math.round(amount * 100),
         currency,
-        name: child.studentName || "School Fee Payment",
-        description: `Fee payment for ${child.studentName}`,
+        name: payee.name || "School Fee Payment",
+        description: `School fees for ${child.studentName} — paid to ${payee.name || "the school"}`,
+        ...(payee.logo.startsWith("https://") ? { image: payee.logo } : {}),
         order_id: orderId,
+        notes: { payee: payee.name, student: child.studentName || "" },
         theme: { color: "#4F46E5" },
         prefill: { name: child.studentName || "" },
         handler: async (response: RazorpayCheckoutResult) => {
@@ -935,7 +948,9 @@ export default function ParentFeesTab() {
                           ) : !payoutActive ? (
                             <p className="text-center text-xs font-medium text-amber-700 dark:text-amber-400">Online payments aren&apos;t set up for this school yet. Contact the school admin.</p>
                           ) : (
-                            <p className="text-center text-xs text-muted-foreground">Online payment via Razorpay — full amount only</p>
+                            <p className="text-center text-xs text-muted-foreground">
+                              {payee.name ? <>Paid directly to <span className="font-medium text-foreground">{payee.name}</span> via Razorpay — full amount only</> : "Online payment via Razorpay — full amount only"}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -1000,6 +1015,19 @@ export default function ParentFeesTab() {
           </DialogHeader>
           {payModal && (
             <div className="space-y-4 py-2">
+              {payee.name && (
+                <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Paying to</p>
+                  <p className="mt-1 font-semibold">{payee.name}</p>
+                  {payee.address && <p className="text-xs text-muted-foreground">{payee.address}</p>}
+                  {(payee.phone || payee.email) && (
+                    <p className="text-xs text-muted-foreground">{[payee.phone, payee.email].filter(Boolean).join(" · ")}</p>
+                  )}
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    The full amount goes to the school&apos;s own bank account. EduNivo only provides the software.
+                  </p>
+                </div>
+              )}
               <div className="p-4 rounded-xl bg-muted/50 border border-border space-y-2">
                 {payModal.lines.map((line, i) => (
                   <div key={i} className="flex justify-between gap-4 text-sm">
