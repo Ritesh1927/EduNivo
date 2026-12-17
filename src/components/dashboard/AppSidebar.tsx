@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, GraduationCap, UserRound, School, Link2, CalendarCheck,
   BookOpen, CalendarClock, ClipboardList, Library, IndianRupee, Megaphone, MessageSquare,
   BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, LogOut, Shield, UserCog, BookOpenCheck,
-  GraduationCap as Logo,
+  GraduationCap as Logo, CreditCard,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -16,6 +16,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { getToken, type AuthUser, type UserRole } from "@/contexts/AuthContext";
 import { apiGet } from "@/lib/api";
+import { useModuleAccess } from "@/lib/subscriptions/client";
 import type { LucideIcon } from "lucide-react";
 
 interface NavItem {
@@ -89,6 +90,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/roles-permissions", label: "Roles & Permissions", icon: Shield, section: "Administration" },
     { href: "/dashboard/user-master", label: "User Master", icon: UserCog, section: "Administration" },
     { href: "/dashboard/login-activity", label: "Login Activity", icon: Activity, section: "Administration" },
+    { href: "/dashboard/subscription", label: "My Subscription", icon: CreditCard, section: "Administration" },
     { href: "/dashboard/settings", label: "Settings", icon: Settings, section: "Administration" },
   ],
   teacher: [
@@ -179,6 +181,7 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
   const [allowedPages, setAllowedPages] = useState<string[] | null>(null);
   const [allowedFeatures, setAllowedFeatures] = useState<string[] | null>(null);
   const [openSections, setOpenSections] = useState<string[] | null>(null);
+  const subscriptionModules = useModuleAccess(user.role === "schooladmin" || user.role === "teacher" || user.role === "parent");
 
   useEffect(() => {
     // Non-teaching staff use the Role system (fetched below) instead --
@@ -223,6 +226,8 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
       return false;
     }
     if (item.featureKey && allowedFeatures && allowedFeatures.length > 0 && !allowedFeatures.includes(item.featureKey)) return false;
+    // Subscription module gate: null (the default) = no restriction.
+    if (item.featureKey && subscriptionModules && !subscriptionModules.includes(item.featureKey)) return false;
     return true;
   });
   const sections = groupBySection(navItems);

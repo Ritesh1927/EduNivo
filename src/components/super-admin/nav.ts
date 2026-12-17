@@ -1,4 +1,5 @@
 import {
+  BadgeIndianRupee, Building2, CreditCard, KeyRound, Layers, Package, PieChart, Puzzle, Receipt, ShoppingCart,
   Archive, Banknote, BarChart3, Bug, ClipboardList, Coins, Crown, Handshake, Inbox, LayoutDashboard, LifeBuoy, Megaphone, School, Settings2,
   Globe, PresentationIcon, ShieldCheck, TicketPercent, TicketPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
@@ -44,6 +45,25 @@ export const SA_NAV_GROUPS: SaNavGroup[] = [
     items: [
       { href: "/super-admin/schools", label: "Schools", icon: School, description: "Register, edit, renew and manage schools" },
       { href: "/super-admin/plans", label: "Subscription Plans", icon: Crown, description: "Pricing, free users and features per plan" },
+    ],
+  },
+  {
+    // Subscription, package & feature licensing (isolated module: components/subscriptions, lib/subscriptions).
+    id: "subscriptions",
+    label: "Subscription Management",
+    icon: Layers,
+    items: [
+      { href: "/super-admin/subscriptions", label: "Dashboard", icon: LayoutDashboard, description: "Revenue, renewals and orders at a glance", exact: true },
+      { href: "/super-admin/subscriptions/packages", label: "Packages", icon: Package, description: "Build, clone and publish package templates" },
+      { href: "/super-admin/subscriptions/features", label: "Feature Catalog", icon: Puzzle, description: "Every sellable feature, its price and dependencies" },
+      { href: "/super-admin/subscriptions/pricing", label: "School Pricing", icon: BadgeIndianRupee, description: "Negotiated package and add-on prices per school" },
+      { href: "/super-admin/subscriptions/schools", label: "School Subscriptions", icon: Building2, description: "Assign, renew and manage each school's plan" },
+      { href: "/super-admin/subscriptions/orders", label: "Add-on Orders", icon: ShoppingCart, description: "Add-on purchases from schools" },
+      { href: "/super-admin/subscriptions/payments", label: "Payments", icon: CreditCard, description: "Every subscription and add-on transaction" },
+      { href: "/super-admin/subscriptions/invoices", label: "Invoices", icon: Receipt, description: "Tax invoices, dues and receipts" },
+      { href: "/super-admin/subscriptions/licenses", label: "Licenses", icon: KeyRound, description: "Feature licenses per school" },
+      { href: "/super-admin/subscriptions/analytics", label: "Analytics", icon: PieChart, description: "MRR, plan mix, add-on performance and renewals" },
+      { href: "/super-admin/subscriptions/settings", label: "Settings", icon: Settings2, description: "Tax, invoicing, feature access and audit log" },
     ],
   },
   {

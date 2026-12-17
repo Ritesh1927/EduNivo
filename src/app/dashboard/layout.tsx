@@ -12,6 +12,7 @@ import { MobileShell } from "@/components/mobile/MobileShell";
 import { InstallPromptGate } from "@/components/pwa/InstallPromptGate";
 import { ReportBugButton } from "@/components/bugs/ReportBugButton";
 import { getAcademicYearEndDate, daysUntil } from "@/lib/academicYearDate";
+import { FeatureGate } from "@/components/subscriptions/school/FeatureGate";
 
 interface UnreadResponse {
   success: boolean;
@@ -169,7 +170,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <MobileShell user={user} unreadChat={unread} licenseWarning={licenseWarning} academicYearWarning={academicYearWarning} onLogout={handleLogout} />
 
         <main ref={mainRef} className="flex-1 overflow-auto px-4 py-4 pb-28 lg:p-6">
-          <div className="mx-auto max-w-6xl w-full space-y-6">{children}</div>
+          <div className="mx-auto max-w-6xl w-full space-y-6">
+            <FeatureGate role={user.role}>{children}</FeatureGate>
+          </div>
         </main>
       </div>
       {/* Offers "Install app" a few seconds after login, for every role. */}

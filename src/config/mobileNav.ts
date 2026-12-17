@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Users, GraduationCap, UserRound, School, Link2, CalendarCheck,
   BookOpen, CalendarClock, ClipboardList, Library, IndianRupee, Megaphone, MessageSquare,
-  BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, Shield, UserCog,
+  BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, Shield, UserCog, CreditCard,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getToken, type AuthUser, type UserRole } from "@/contexts/AuthContext";
 import { apiGet } from "@/lib/api";
+import { useModuleAccess } from "@/lib/subscriptions/client";
 
 // Mirrors NAV_BY_ROLE in components/dashboard/AppSidebar.tsx -- kept as a
 // separate, additive config (rather than importing from AppSidebar) so the
@@ -53,6 +54,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/roles-permissions", label: "Roles & Permissions", icon: Shield, section: "Administration" },
     { href: "/dashboard/user-master", label: "User Master", icon: UserCog, section: "Administration" },
     { href: "/dashboard/login-activity", label: "Login Activity", icon: Activity, section: "Administration" },
+    { href: "/dashboard/subscription", label: "My Subscription", icon: CreditCard, section: "Administration" },
     { href: "/dashboard/settings", label: "Settings", icon: Settings, section: "Administration" },
   ],
   teacher: [
@@ -133,6 +135,7 @@ interface LicenseResponse {
 export function useNavAccess(user: AuthUser): NavSection[] {
   const [allowedPages, setAllowedPages] = useState<string[] | null>(null);
   const [allowedFeatures, setAllowedFeatures] = useState<string[] | null>(null);
+  const subscriptionModules = useModuleAccess(user.role === "schooladmin" || user.role === "teacher" || user.role === "parent");
 
   useEffect(() => {
     if (user.role !== "teacher") return;
@@ -155,6 +158,8 @@ export function useNavAccess(user: AuthUser): NavSection[] {
   const navItems = (NAV_BY_ROLE[user.role] || []).filter((item) => {
     if (item.pageKey && allowedPages && allowedPages.length > 0 && !allowedPages.includes(item.pageKey)) return false;
     if (item.featureKey && allowedFeatures && allowedFeatures.length > 0 && !allowedFeatures.includes(item.featureKey)) return false;
+    // Subscription module gate: null (the default) = no restriction.
+    if (item.featureKey && subscriptionModules && !subscriptionModules.includes(item.featureKey)) return false;
     return true;
   });
 
