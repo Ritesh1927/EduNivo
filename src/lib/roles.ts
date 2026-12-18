@@ -57,6 +57,16 @@ export const ROLE_SECTIONS: RoleSectionConfig[] = [
       { key: "viewPastYears", label: "View past educational years' fee data" },
     ],
   },
+  {
+    key: "library",
+    label: "Library",
+    actions: ["open", "view", "create", "edit", "delete"],
+    extras: [
+      { key: "issueReturn", label: "Issue & return books" },
+      { key: "manageFines", label: "Collect & waive fines" },
+      { key: "manageRules", label: "Change library rules" },
+    ],
+  },
   { key: "notices", label: "Notices", actions: ["open", "view", "create", "edit", "delete"] },
   { key: "communication", label: "Communication", actions: ["open"] },
   { key: "reports", label: "Reports", actions: ["open", "view"], extras: [{ key: "exportData", label: "Export data" }] },
@@ -116,7 +126,9 @@ export function openSectionKeys(sections: Record<string, ISectionPermission> | n
 // by default, all gated by one shared stage scope (not per-power), additive
 // on top of their existing class-teacher/subject-teacher ownership and
 // built-in Teacher.permissions flags -- never replacing either.
-export type TeacherPowerKey = Exclude<keyof ITeacherPowers, "scope">;
+export type TeacherLibraryPowerKey = "libraryView" | "libraryIssue" | "libraryManage" | "libraryFines" | "libraryRules";
+/** The stage-scoped powers only -- library powers are deliberately separate (see TEACHER_LIBRARY_POWERS). */
+export type TeacherPowerKey = Exclude<keyof ITeacherPowers, "scope" | TeacherLibraryPowerKey>;
 
 export const TEACHER_POWERS: { key: TeacherPowerKey; label: string }[] = [
   { key: "timetableEdit", label: "Edit timetable beyond own class" },
@@ -143,7 +155,25 @@ export const EMPTY_TEACHER_POWERS: ITeacherPowers = {
   studentsCreate: false,
   viewPastYears: false,
   studentsPromote: false,
+  libraryView: false,
+  libraryIssue: false,
+  libraryManage: false,
+  libraryFines: false,
+  libraryRules: false,
 };
+
+// Library powers for a teacher put in charge of (or helping at) the school
+// library. Unlike TEACHER_POWERS above these are NOT limited by the stage
+// scope -- the library is one school-wide desk, not something per class --
+// so they work even on a role with no stage ticked. Any of the deeper ones
+// implies libraryView (same rule as a section's "open").
+export const TEACHER_LIBRARY_POWERS: { key: TeacherLibraryPowerKey; label: string }[] = [
+  { key: "libraryView", label: "Open the library (view books, loans & members)" },
+  { key: "libraryIssue", label: "Issue, return & renew books" },
+  { key: "libraryManage", label: "Add, edit & remove books and members" },
+  { key: "libraryFines", label: "Collect & waive library fines" },
+  { key: "libraryRules", label: "Change library rules (loan days, limits, fine)" },
+];
 
 export function buildEmptyTeacherPowers(): ITeacherPowers {
   return { ...EMPTY_TEACHER_POWERS, scope: [] };
@@ -153,8 +183,9 @@ export function buildEmptyTeacherPowers(): ITeacherPowers {
  * Strips/validates an arbitrary client-supplied `teacherPowers` object:
  * scope is filtered down to known stage keys, and -- mirroring
  * sanitizeSections' "a deeper action without open is meaningless" rule --
- * every power boolean is forced false if scope ends up empty, since a power
- * with nothing to apply to is meaningless.
+ * every stage-scoped power boolean is forced false if scope ends up empty,
+ * since a power with nothing to apply to is meaningless. Library powers are
+ * kept regardless of scope (they aren't per-class).
  */
 export function sanitizeTeacherPowers(input: unknown): ITeacherPowers {
   const raw = (input && typeof input === "object" ? (input as Record<string, unknown>) : {}) as Record<string, unknown>;
@@ -164,5 +195,7 @@ export function sanitizeTeacherPowers(input: unknown): ITeacherPowers {
   if (scope.length > 0) {
     for (const power of TEACHER_POWERS) out[power.key] = raw[power.key] === true;
   }
+  for (const power of TEACHER_LIBRARY_POWERS) out[power.key] = raw[power.key] === true;
+  if (out.libraryIssue || out.libraryManage || out.libraryFines || out.libraryRules) out.libraryView = true;
   return out;
 }

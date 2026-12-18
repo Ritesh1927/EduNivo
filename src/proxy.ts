@@ -16,8 +16,11 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // out of logging in or resetting a password), the year-switch route itself
 // (the one escape hatch out of a lock), super-admin routes (cross-tenant,
 // not scoped to any one school's year), and routes with no existing school
-// to even look up (public lead capture, log purging).
-const EXEMPT_PREFIXES = ["/api/auth", "/api/superadmin", "/api/school/year-switch", "/api/leads", "/api/login-logs"];
+// to even look up (public lead capture, log purging). The library is exempt
+// too: lending/returning books isn't tied to an educational year, and an
+// organization using only the library module may never switch years at all
+// -- a lapsed year must not stop books coming back.
+const EXEMPT_PREFIXES = ["/api/auth", "/api/superadmin", "/api/school/year-switch", "/api/leads", "/api/login-logs", "/api/library"];
 
 // Freezes every other write (POST/PUT/PATCH/DELETE) for a school once its
 // current educational year's last day has passed without the admin

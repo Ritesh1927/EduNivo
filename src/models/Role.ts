@@ -27,6 +27,14 @@ export interface ITeacherPowers {
   viewPastYears: boolean;
   /** Promote students of their scoped classes to the next class -- see the educational year switch feature. */
   studentsPromote: boolean;
+  // Library powers -- NOT limited by the stage scope above (the library is
+  // one school-wide desk, not per class). See TEACHER_LIBRARY_POWERS in
+  // src/lib/roles.ts.
+  libraryView: boolean;
+  libraryIssue: boolean;
+  libraryManage: boolean;
+  libraryFines: boolean;
+  libraryRules: boolean;
 }
 
 export interface IRole extends Document {
@@ -54,6 +62,11 @@ const teacherPowersSchema = new Schema<ITeacherPowers>(
     studentsCreate: { type: Boolean, default: false },
     viewPastYears: { type: Boolean, default: false },
     studentsPromote: { type: Boolean, default: false },
+    libraryView: { type: Boolean, default: false },
+    libraryIssue: { type: Boolean, default: false },
+    libraryManage: { type: Boolean, default: false },
+    libraryFines: { type: Boolean, default: false },
+    libraryRules: { type: Boolean, default: false },
   },
   { _id: false },
 );
