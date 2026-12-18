@@ -25,7 +25,7 @@ const fmt = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 async function getActivePlans() {
   await connectDB();
-  const plans = await Plan.find({ isActive: true }).sort({ pricePerUser: 1 }).lean<IPlan[]>();
+  const plans = await Plan.find({ isActive: true, showOnPricing: true }).sort({ pricePerUser: 1 }).lean<IPlan[]>();
   return plans;
 }
 

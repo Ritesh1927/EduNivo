@@ -14,6 +14,7 @@ export interface PlanRecord {
   includedUsers: number;
   features: string[];
   isActive: boolean;
+  showOnPricing?: boolean;
 }
 
 export interface SchoolRecord {
