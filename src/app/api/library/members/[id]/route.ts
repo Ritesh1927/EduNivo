@@ -23,7 +23,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       const open = await LibraryLoan.countDocuments({ school: schoolId, borrowerType: "member", borrowerId: id, status: "issued" });
       if (open > 0) return badRequest(`This member still has ${open} book${open === 1 ? "" : "s"} out. Get them returned first.`, 409);
     }
-    const member = await LibraryMember.findOneAndUpdate({ _id: id, school: schoolId }, { $set: update }, { new: true, runValidators: true }).lean();
+    const member = await LibraryMember.findOneAndUpdate({ _id: id, school: schoolId }, { $set: update }, { returnDocument: "after", runValidators: true }).lean();
     if (!member) return badRequest("Member not found.", 404);
     // Keep the readable name/phone on their open loans current.
     if (typeof update.name === "string" || typeof update.phone === "string") {

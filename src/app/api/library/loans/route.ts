@@ -101,7 +101,7 @@ export async function POST(req: Request) {
     const copy = await LibraryCopy.findOneAndUpdate(
       { _id: copyId, school: schoolId, status: "available" },
       { $set: { status: "issued" } },
-      { new: true },
+      { returnDocument: "after" },
     );
     if (!copy) {
       const existing = await LibraryCopy.findOne({ _id: copyId, school: schoolId }).select("status accessionNo").lean();

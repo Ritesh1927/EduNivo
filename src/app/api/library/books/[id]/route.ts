@@ -71,7 +71,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (update.category === "") update.category = "General";
 
   try {
-    const book = await LibraryBook.findOneAndUpdate({ _id: id, school: schoolId }, { $set: update }, { new: true, runValidators: true }).lean();
+    const book = await LibraryBook.findOneAndUpdate({ _id: id, school: schoolId }, { $set: update }, { returnDocument: "after", runValidators: true }).lean();
     if (!book) return badRequest("Book not found.", 404);
     // Keep the readable title on open loans in step with a corrected title.
     if (typeof update.title === "string") {

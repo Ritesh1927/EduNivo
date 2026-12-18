@@ -336,7 +336,7 @@ export type SerializedLoan = ReturnType<typeof serializeLoan>;
 // ---------------------------------------------------------------------------
 
 async function nextSeq(key: string): Promise<number> {
-  const counter = await TicketCounter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 } }, { upsert: true, new: true });
+  const counter = await TicketCounter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
   return counter.seq;
 }
 
