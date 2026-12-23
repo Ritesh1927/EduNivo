@@ -1,5 +1,5 @@
 import {
-  Archive, Banknote, BarChart3, Bug, ClipboardList, Coins, Crown, Handshake, Inbox, LayoutDashboard, LifeBuoy, Megaphone, School, Settings2,
+  Archive, Banknote, BarChart3, Bug, ClipboardList, Coins, Crown, Footprints, Handshake, Inbox, LayoutDashboard, LifeBuoy, Megaphone, School, Settings2,
   Globe, PresentationIcon, ShieldCheck, TicketPercent, TicketPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
 
@@ -57,6 +57,12 @@ export const SA_NAV_GROUPS: SaNavGroup[] = [
         icon: PresentationIcon,
         description: "Demo requests, contact messages and newsletter sign-ups from the website",
         badge: "leadsNew",
+      },
+      {
+        href: "/super-admin/visitors",
+        label: "Visitors",
+        icon: Footprints,
+        description: "Who visits the website and app: traffic, sources, locations and devices (last 90 days)",
       },
     ],
   },

@@ -19,8 +19,9 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // to even look up (public lead capture, log purging). The library is exempt
 // too: lending/returning books isn't tied to an educational year, and an
 // organization using only the library module may never switch years at all
-// -- a lapsed year must not stop books coming back.
-const EXEMPT_PREFIXES = ["/api/auth", "/api/superadmin", "/api/school/year-switch", "/api/leads", "/api/login-logs", "/api/library"];
+// -- a lapsed year must not stop books coming back. Visit tracking isn't
+// school data at all (and fires on every page view, so it skips the lookup).
+const EXEMPT_PREFIXES = ["/api/auth", "/api/superadmin", "/api/school/year-switch", "/api/leads", "/api/login-logs", "/api/library", "/api/track"];
 
 // Freezes every other write (POST/PUT/PATCH/DELETE) for a school once its
 // current educational year's last day has passed without the admin

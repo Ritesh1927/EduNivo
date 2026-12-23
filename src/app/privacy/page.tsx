@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" lastUpdated="19 November 2026">
+    <LegalPage title="Privacy Policy" lastUpdated="23 December 2026">
       <LegalSection number={1} title="Scope">
         <p>
           This Privacy Policy explains how {BRAND.name}, operated by {BRAND.legalEntity}, a proprietorship owned by {BRAND.proprietor}{" "}
@@ -31,6 +31,7 @@ export default function PrivacyPage() {
           <li><strong>Payment data:</strong> fee amounts, payment status and receipts. Card, UPI and bank account details are collected and processed directly by Razorpay, our payment gateway — we never receive or store them.</li>
           <li><strong>Files:</strong> documents, photos and attachments uploaded by schools/staff (e.g. student photos, homework attachments), stored via our cloud storage provider.</li>
           <li><strong>Technical data:</strong> IP address, browser/device information and usage logs, for security and to operate the Platform.</li>
+          <li><strong>Visit analytics:</strong> the pages you open on this website and the Platform and when, the site or link that brought you here (including campaign tags), your approximate location (city, region and country, worked out from your IP address on our own servers), your IP address, device type, browser, operating system, screen size, language and time zone, and an anonymous visitor identifier stored in a first-party cookie. If you are signed in, the visit is linked to your account.</li>
           <li><strong>Website enquiries:</strong> name, email, phone and message when you request a demo, subscribe to updates, or use the contact form.</li>
         </ul>
       </LegalSection>
@@ -42,6 +43,7 @@ export default function PrivacyPage() {
           <li>To respond to enquiries, demo requests and support requests.</li>
           <li>To send product updates and service communications (and, where you&apos;ve opted in, marketing updates — you can unsubscribe anytime).</li>
           <li>To maintain the security, integrity and proper functioning of the Platform, including detecting abuse.</li>
+          <li>To understand how many people visit, where they come from and which pages they use, so we can improve the website and the Platform.</li>
         </ul>
       </LegalSection>
 
@@ -62,6 +64,7 @@ export default function PrivacyPage() {
           with legal, accounting or regulatory requirements, or to resolve disputes. A school admin can request export or deletion
           of their school&apos;s data by contacting us, subject to any legal retention requirements.
         </p>
+        <p>Visit analytics records are deleted automatically 90 days after the visit.</p>
       </LegalSection>
 
       <LegalSection number={6} title="Data of Minors">
@@ -88,10 +91,16 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection number={9} title="Cookies">
+      <LegalSection number={9} title="Cookies and Visit Analytics">
         <p>
           This website and the Platform use essential cookies/local storage to keep you signed in and remember preferences. We do
           not use third-party advertising trackers.
+        </p>
+        <p>
+          We also count visits ourselves, with first-party cookies: one anonymous visitor identifier (kept for up to a year) and
+          one that groups the pages of a single visit (it expires after 30 minutes without activity). This analytics data stays on
+          our own servers, is not shared with or sold to anyone, and is deleted after 90 days. Approximate location is looked up on
+          our own servers from your IP address using the DB-IP database; your IP address is not sent to any third party for this.
         </p>
       </LegalSection>
 
