@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, formatINR, saRequest, type PlanRecord, type SchoolRecord } from "@/lib/superAdminApi";
 import { PRIMARY_CTA } from "../ui";
 import { PartnerCodeField, partnerDiscount, type AppliedPartnerCode } from "@/components/partners/admin/PartnerCodeField";
+import { FeaturePackagePicker, assignFeaturePackage, type FeaturePackageChoice } from "@/components/subscriptions/admin/FeaturePackagePicker";
 
 // Register / Edit / Renew dialogs for the Schools module. Each sends the
 // exact request the old dashboard sent (same endpoint, method and body);
@@ -104,6 +105,8 @@ export function RegisterSchoolDialog({
   const [created, setCreated] = useState<{ code: string; password: string } | null>(null);
   // Optional Partner Program code (see components/partners); null = no code, as before.
   const [partnerCode, setPartnerCode] = useState<AppliedPartnerCode | null>(null);
+  // Optional feature package (subscription module); null = none, as before.
+  const [featurePkg, setFeaturePkg] = useState<FeaturePackageChoice | null>(null);
 
   // Fresh form every time the dialog opens.
   const [prevOpen, setPrevOpen] = useState(open);
@@ -117,6 +120,7 @@ export function RegisterSchoolDialog({
       setErrors({});
       setCreated(null);
       setPartnerCode(null);
+      setFeaturePkg(null);
     }
   }
 
@@ -182,6 +186,10 @@ export function RegisterSchoolDialog({
       const json = await saRequest("/superadmin/schools", { method: "POST", body: payload });
       setCreated({ code: json.data.code, password: json.data.generatedPassword });
       toast.success("School Created!", { description: `${form.name} has been registered.` });
+      if (featurePkg && json.data?.schoolId) {
+        const problem = await assignFeaturePackage(String(json.data.schoolId), featurePkg, form.startDate);
+        if (problem) toast.warning("Feature package not assigned", { description: `${problem} Assign it from Subscriptions → Schools.` });
+      }
       onCreated();
     } catch (err) {
       toast.error("Error", { description: err instanceof Error ? err.message : "Failed." });
@@ -354,6 +362,7 @@ export function RegisterSchoolDialog({
                       <p className="text-[11px] text-muted-foreground">{plan?.includedUsers || 0} free + {form.extraUsers || 0} extra</p>
                     </div>
                     <PartnerCodeField value={partnerCode} onChange={setPartnerCode} />
+                    <FeaturePackagePicker value={featurePkg} onChange={setFeaturePkg} />
                   </div>
 
                   {/* Review */}
@@ -363,6 +372,12 @@ export function RegisterSchoolDialog({
                       <dt className="text-muted-foreground">Plan</dt><dd className="text-right font-semibold">{plan?.name}</dd>
                       <dt className="text-muted-foreground">School</dt><dd className="truncate text-right font-semibold">{form.name}</dd>
                       <dt className="text-muted-foreground">Admin</dt><dd className="truncate text-right font-semibold">{form.adminEmail}</dd>
+                      {featurePkg && (
+                        <>
+                          <dt className="text-muted-foreground">Feature package</dt>
+                          <dd className="text-right font-semibold">{featurePkg.name}</dd>
+                        </>
+                      )}
                       <dt className="text-muted-foreground">Duration</dt><dd className="text-right font-semibold">{months} month{months !== 1 ? "s" : ""}</dd>
                       {form.extraUsers > 0 && (
                         <>

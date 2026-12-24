@@ -1,8 +1,10 @@
 import { connectDB } from "@/lib/db";
 import { requireSubAdmin } from "@/lib/subscriptions/auth";
+import { clearAccessCache } from "@/lib/subscriptions/access";
 import { audit } from "@/lib/subscriptions/core";
 import { fail, handleError, isObjectId, ok } from "@/lib/subscriptions/http";
-import { featureUpdateSchema } from "@/lib/subscriptions/validation";
+import { featureUpdateSchema, sentOnly } from "@/lib/subscriptions/validation";
+import { SubCategory } from "@/models/subscriptions/SubCategory";
 import { SubFeature } from "@/models/subscriptions/SubFeature";
 import { SubPackage } from "@/models/subscriptions/SubPackage";
 import { SubLicense } from "@/models/subscriptions/SubLicense";
@@ -16,10 +18,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     if (!isObjectId(id)) return fail("Feature not found.", 404);
-    const patch = featureUpdateSchema.parse(await req.json());
+    const raw = await req.json();
+    const patch = sentOnly(featureUpdateSchema.parse(raw), raw);
     await connectDB();
     const feature = await SubFeature.findById(id);
     if (!feature) return fail("Feature not found.", 404);
+    if (patch.category && !(await SubCategory.exists({ key: patch.category }))) return fail("Choose a category.", 400);
     if (patch.dependencies) {
       const known = await SubFeature.find({ key: { $in: patch.dependencies } }).select("key dependencies").lean();
       // No circular dependencies: a dependency may not itself depend on this feature.
@@ -29,6 +33,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     Object.assign(feature, patch);
     await feature.save();
+    clearAccessCache();
     await audit(gate.actor, "feature.updated", "feature", id, `${feature.name} updated`, { fields: Object.keys(patch) });
     return ok({ data: feature, message: "Feature saved." });
   } catch (err) {
@@ -55,6 +60,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
       return fail("This feature is used by packages, schools, licenses or other features. Set it to Inactive instead.", 409);
     }
     await feature.deleteOne();
+    clearAccessCache();
     await audit(gate.actor, "feature.deleted", "feature", id, `${feature.name} (${feature.key}) deleted`);
     return ok({ message: "Feature deleted." });
   } catch (err) {

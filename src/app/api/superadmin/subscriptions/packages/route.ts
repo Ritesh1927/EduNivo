@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   try {
     await ensureCatalog();
     const [packages, counts] = await Promise.all([
-      SubPackage.find().sort({ status: 1, sortOrder: 1, createdAt: 1 }).lean(),
+      SubPackage.find().sort({ sortOrder: 1, createdAt: 1 }).lean(),
       SubSchoolSubscription.aggregate<{ _id: unknown; n: number }>([{ $match: { status: { $ne: "cancelled" } } }, { $group: { _id: "$packageId", n: { $sum: 1 } } }]),
     ]);
     const byId = new Map(counts.map((c) => [String(c._id), c.n]));
@@ -31,8 +31,10 @@ export async function POST(req: Request) {
   try {
     const input = packageSchema.parse(await req.json());
     await connectDB();
+    const last = await SubPackage.findOne().sort({ sortOrder: -1 }).select("sortOrder").lean();
     const pkg = await SubPackage.create({
       ...input,
+      sortOrder: input.sortOrder || (last?.sortOrder ?? 0) + 1,
       featureKeys: await cleanFeatureKeys(input.featureKeys),
       slug: await uniqueSlug(input.name),
       publishedAt: input.status === "published" ? new Date() : null,

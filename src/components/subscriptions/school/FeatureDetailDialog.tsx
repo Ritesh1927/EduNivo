@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Check, Lock, ShoppingCart } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { FeatureIcon, CATEGORY_TINT } from "@/components/subscriptions/shared/icons";
-import { FEATURE_CATEGORY_LABELS, formatMoney, type FeatureCategory } from "@/lib/subscriptions/options";
+import { FeatureIcon, categoryTint } from "@/components/subscriptions/shared/icons";
+import { categoryName, formatMoney, type CategoryRecord } from "@/lib/subscriptions/options";
 import { cn } from "@/lib/utils";
 import type { SchoolFeature } from "./types";
 import { cheapestPrice } from "./types";
@@ -14,11 +14,13 @@ import { cheapestPrice } from "./types";
 export function FeatureDetailDialog({
   feature,
   names,
+  categories = [],
   onClose,
   storeEnabled,
 }: {
   feature: SchoolFeature | null;
   names: Map<string, string>;
+  categories?: CategoryRecord[];
   onClose: () => void;
   storeEnabled: boolean;
 }) {
@@ -31,12 +33,12 @@ export function FeatureDetailDialog({
           <>
             <DialogHeader>
               <div className="flex items-start gap-3">
-                <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", CATEGORY_TINT[f.category])}>
+                <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", categoryTint(f.category, categories))}>
                   <FeatureIcon name={f.icon} className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
                   <DialogTitle className="text-lg">{f.name}</DialogTitle>
-                  <DialogDescription className="mt-0.5">{FEATURE_CATEGORY_LABELS[f.category as FeatureCategory] ?? f.category}</DialogDescription>
+                  <DialogDescription className="mt-0.5">{categoryName(f.category, categories)}</DialogDescription>
                 </div>
               </div>
             </DialogHeader>

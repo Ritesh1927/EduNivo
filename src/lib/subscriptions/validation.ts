@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  ADDON_CYCLES, FEATURE_CATEGORIES, FEATURE_KEY_RE, FEATURE_STATUSES, FEATURE_VISIBILITY, MODULE_KEYS, PACKAGE_COLORS, PACKAGE_STATUSES,
-  PAYMENT_METHODS, SUBSCRIPTION_CYCLES, SUBSCRIPTION_STATUSES, SUB_PAYMENT_STATUSES,
+  ADDON_CYCLES, CATEGORY_KEY_RE, CATEGORY_TONES, FEATURE_KEY_RE, FEATURE_STATUSES, FEATURE_VISIBILITY, HEX_COLOR_RE, PACKAGE_COLORS,
+  PACKAGE_ICON_MAX_BYTES, PACKAGE_STATUSES, PACKAGE_VISIBILITY, PAYMENT_METHODS, apiPathProblem, pagePathProblem, SUBSCRIPTION_CYCLES, SUBSCRIPTION_STATUSES, SUB_PAYMENT_STATUSES,
 } from "./options";
 
 // Request validation for the subscription module (zod v4).
@@ -14,12 +14,28 @@ const optionalDate = z
   .transform((v) => (v ? new Date(v) : null))
   .refine((d) => d === null || !Number.isNaN(d.getTime()), "Enter a valid date.");
 
+const objectId = (msg: string) => z.string().regex(/^[a-f\d]{24}$/i, msg);
+
+/** A list of route prefixes, trimmed, de-duplicated and checked one by one. */
+const pathList = (problem: (p: string) => string | null) =>
+  z
+    .array(z.string().trim())
+    .max(20, "Up to 20 paths.")
+    .default([])
+    .transform((a) => [...new Set(a.filter(Boolean).map((p) => p.replace(/\/+$/, "").toLowerCase()))])
+    .superRefine((a, ctx) => {
+      for (const p of a) {
+        const why = problem(p);
+        if (why) ctx.addIssue({ code: "custom", message: why });
+      }
+    });
+
 export const featureSchema = z.object({
   key: z.string().trim().toLowerCase().regex(FEATURE_KEY_RE, "Use lowercase letters, numbers and underscores (e.g. hostel_mess)."),
   name: text(60).min(2, "Enter a feature name."),
   description: text(300).default(""),
   highlights: z.array(text(80)).max(8, "Up to 8 highlights.").default([]).transform((a) => a.filter(Boolean)),
-  category: z.enum(FEATURE_CATEGORIES),
+  category: z.string().trim().regex(CATEGORY_KEY_RE, "Choose a category."),
   icon: text(40).default("Sparkles"),
   defaultPrice: money.default(0),
   monthlyPrice: money,
@@ -27,26 +43,63 @@ export const featureSchema = z.object({
   status: z.enum(FEATURE_STATUSES).default("active"),
   visibility: z.enum(FEATURE_VISIBILITY).default("public"),
   dependencies: z.array(z.string()).max(10).default([]),
-  moduleKeys: z.array(z.enum(MODULE_KEYS as [string, ...string[]])).default([]),
+  pagePaths: pathList(pagePathProblem),
+  apiPaths: pathList(apiPathProblem),
   isCore: z.boolean().default(false),
   sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
 });
 export const featureUpdateSchema = featureSchema.omit({ key: true }).partial();
 
+export const categorySchema = z.object({
+  key: z.string().trim().toLowerCase().regex(CATEGORY_KEY_RE, "Use lowercase letters, numbers and underscores (e.g. campus_ops)."),
+  name: text(40).min(2, "Enter a category name."),
+  description: text(200).default(""),
+  color: z.enum(CATEGORY_TONES).default("slate"),
+  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+});
+export const categoryUpdateSchema = categorySchema.omit({ key: true }).partial();
+
+/** Drag-and-drop result: ids (or keys) in their new order. */
+export const reorderSchema = z.object({ ids: z.array(z.string().min(1).max(60)).min(1).max(500) });
+
+const iconImage = z
+  .string()
+  .max(Math.ceil(PACKAGE_ICON_MAX_BYTES * 1.4), "That image is too large (150 KB max).")
+  .refine((v) => !v || /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(v), "Upload a PNG, JPG, WebP or SVG image.")
+  .default("");
+
 export const packageSchema = z.object({
   name: text(40).min(2, "Enter a package name."),
   tagline: text(80).default(""),
   description: text(400).default(""),
-  color: z.enum(PACKAGE_COLORS).default("blue"),
+  color: z
+    .string()
+    .trim()
+    .refine((v) => (PACKAGE_COLORS as readonly string[]).includes(v) || HEX_COLOR_RE.test(v), "Pick a colour or enter a hex value like #4f46e5.")
+    .default("blue"),
+  highlights: z.array(text(80)).max(8, "Up to 8 highlights.").default([]).transform((a) => a.filter(Boolean)),
+  badge: text(24).default(""),
+  icon: text(40).default("Sparkles"),
+  iconImage,
+  ctaLabel: text(30).default(""),
+  notes: text(1000).default(""),
+  visibility: z.enum(PACKAGE_VISIBILITY).default("public"),
   monthlyPrice: money,
   yearlyPrice: money,
   featureKeys: z.array(z.string()).max(200).default([]),
   status: z.enum(PACKAGE_STATUSES).default("draft"),
   isPopular: z.boolean().default(false),
-  maxUsers: z.union([z.coerce.number().int().min(1).max(1_000_000), z.null()]).default(null),
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
 });
 export const packageUpdateSchema = packageSchema.partial();
+
+export const upgradeRequestSchema = z.object({
+  packageId: objectId("Choose a plan."),
+  billingCycle: z.enum(["monthly", "yearly"]).default("yearly"),
+  message: text(500).default(""),
+});
+
+export const upgradeRequestActionSchema = z.object({ status: z.enum(["done", "declined", "open"]) });
 
 export const schoolPricingSchema = z.discriminatedUnion("type", [
   z.object({
@@ -159,3 +212,13 @@ export const settingsSchema = z.object({
   }),
   invoiceFooter: text(400).default(""),
 });
+
+/**
+ * zod v4 fills defaults inside `.partial()` schemas, so a PATCH carrying only
+ * `{ status }` would come back with description "" and paths []. Keep just the
+ * keys the client actually sent.
+ */
+export function sentOnly<T extends Record<string, unknown>>(parsed: T, raw: unknown): Partial<T> {
+  const sent = raw && typeof raw === "object" ? new Set(Object.keys(raw)) : new Set<string>();
+  return Object.fromEntries(Object.entries(parsed).filter(([k]) => sent.has(k))) as Partial<T>;
+}

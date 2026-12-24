@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowRight, BadgeIndianRupee, Bell, Building2, CalendarClock, Info, KeyRound, Layers, Package, Receipt, ShoppingCart, TrendingUp,
+  AlertTriangle, ArrowRight, ArrowUpRight, BadgeIndianRupee, Bell, Building2, CalendarClock, Info, KeyRound, Layers, Package, Receipt, ShoppingCart, TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { useSaData } from "@/components/partners/admin/kit";
 import { RevenueBars } from "@/components/subscriptions/admin/LazyCharts";
 import { BarList } from "@/components/subscriptions/admin/BarList";
 import { OrderStatusPill, PayStatus, fmtDate } from "@/components/subscriptions/shared/status";
-import type { NotificationRecord, OrderRecord } from "@/components/subscriptions/shared/types";
+import type { NotificationRecord, OrderRecord, UpgradeRequestRecord } from "@/components/subscriptions/shared/types";
 import type { RevenuePoint } from "@/components/subscriptions/admin/charts";
 
 interface DashboardData {
@@ -30,6 +30,7 @@ interface DashboardData {
   recentOrders: Pick<OrderRecord, "_id" | "orderNo" | "schoolName" | "items" | "total" | "status" | "createdAt">[];
   feed: NotificationRecord[];
   unreadFeed: number;
+  upgradeRequests?: UpgradeRequestRecord[];
   enforceFeatureAccess: boolean;
 }
 
@@ -82,6 +83,27 @@ export default function SubscriptionDashboardPage() {
                 Open settings <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
+          )}
+
+          {!!data?.upgradeRequests?.length && (
+            <AdminPanel title="Plan change requests" description="Schools asking to move to another package" icon={ArrowUpRight}>
+              <ul className="divide-y divide-border/60">
+                {data.upgradeRequests.map((r) => (
+                  <li key={r._id}>
+                    <Link href={`/super-admin/subscriptions/schools/${r.schoolId}`} className="flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold">{r.schoolName || "School"}</p>
+                        <p className="truncate text-[12px] text-muted-foreground">
+                          {r.fromPackageName ? `${r.fromPackageName} → ` : ""}{r.toPackageName} · {r.billingCycle}{r.message ? ` · “${r.message}”` : ""}
+                        </p>
+                      </div>
+                      <span className="text-[12px] text-muted-foreground">{timeAgo(r.createdAt)}</span>
+                      <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </AdminPanel>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">

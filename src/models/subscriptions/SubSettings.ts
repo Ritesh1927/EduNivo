@@ -14,6 +14,8 @@ export interface ISubSettings extends Document<string> {
   seller: { name: string; legalName: string; address: string; gstin: string; email: string; phone: string };
   invoiceFooter: string;
   updatedByName: string;
+  /** Catalog seed version applied (see ensureCatalog). */
+  catalogVersion: number;
   updatedAt: Date;
 }
 
@@ -30,6 +32,7 @@ const schema = new Schema<ISubSettings>(
     seller: { name: String, legalName: String, address: String, gstin: String, email: String, phone: String },
     invoiceFooter: { type: String, default: "" },
     updatedByName: { type: String, default: "" },
+    catalogVersion: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: false, updatedAt: true }, collection: "sub_settings" },
 );

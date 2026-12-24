@@ -19,6 +19,20 @@ import { addMonths, CYCLE_LABELS, CYCLE_MONTHS, PAYMENT_METHOD_LABELS, roundMone
 // School-side operations a Super Admin performs: assign / change / renew a
 // package at a negotiated price, invoices, offline payments and licenses.
 
+/**
+ * School ids in this module are the school admin's Admin._id. The Super
+ * Admin's school list and the registration API use School._id instead, so
+ * accept either and return the Admin id. Unknown ids pass through unchanged
+ * (getTenant then reports "School not found.").
+ */
+export async function resolveSchoolId(id: string): Promise<string> {
+  if (!Types.ObjectId.isValid(id)) return id;
+  await connectDB();
+  if (await Admin.exists({ _id: id })) return id;
+  const school = await School.findById(id).select("adminUserId").lean();
+  return school?.adminUserId ? String(school.adminUserId) : id;
+}
+
 export async function getTenant(schoolId: string) {
   if (!Types.ObjectId.isValid(schoolId)) throw new SubError("School not found.", 404);
   await connectDB();
@@ -139,7 +153,7 @@ export async function assignSubscription(schoolId: string, input: AssignInput, a
   const { admin: tenant } = await getTenant(schoolId);
   const pkg = await SubPackage.findById(input.packageId);
   if (!pkg) throw new SubError("Package not found.", 404);
-  if (pkg.status === "archived") throw new SubError("That package is archived. Restore it first.", 409);
+  if (pkg.status === "archived") throw new SubError("That package is disabled. Enable it first.", 409);
 
   const months = cycleMonths(input.billingCycle, input.months);
   const start = new Date(input.startDate);
@@ -149,6 +163,7 @@ export async function assignSubscription(schoolId: string, input: AssignInput, a
   const existing = await SubSchoolSubscription.findOne({ schoolId });
   const isChange = !!existing;
   const before = existing ? { packageName: existing.packageName, negotiatedPrice: existing.negotiatedPrice, billingCycle: existing.billingCycle } : null;
+  const direction = existing ? await changeDirection(existing.packageId ? String(existing.packageId) : null, pkg) : null;
 
   const doc = existing ?? new SubSchoolSubscription({ schoolId });
   Object.assign(doc, {
@@ -179,16 +194,29 @@ export async function assignSubscription(schoolId: string, input: AssignInput, a
     invoiceNo = inv.invoiceNo;
   }
 
+  const verb = direction === "upgraded" ? "Upgraded" : direction === "downgraded" ? "Downgraded" : "Plan changed";
   const summary = isChange
-    ? `Plan changed from ${before?.packageName} to ${pkg.name} at ₹${negotiated.toLocaleString("en-IN")} (${CYCLE_LABELS[input.billingCycle]})`
+    ? `${verb} from ${before?.packageName} to ${pkg.name} at ₹${negotiated.toLocaleString("en-IN")} (${CYCLE_LABELS[input.billingCycle]})`
     : `${pkg.name} assigned at ₹${negotiated.toLocaleString("en-IN")} (${CYCLE_LABELS[input.billingCycle]})`;
-  await history(schoolId, isChange ? "package_changed" : "assigned", summary, { name: admin.name, role: "superadmin" }, { before, after: { packageName: pkg.name, negotiatedPrice: negotiated, billingCycle: input.billingCycle }, invoiceNo });
+  await history(schoolId, direction ?? "assigned", summary, { name: admin.name, role: "superadmin" }, { before, after: { packageName: pkg.name, negotiatedPrice: negotiated, billingCycle: input.billingCycle }, invoiceNo });
   await audit(admin, isChange ? "subscription.changed" : "subscription.assigned", "subscription", String(doc._id), `${tenant.schoolName}: ${summary}`);
   await notifySchool(schoolId, { type: "plan_changed", title: `You're on the ${pkg.name} plan`, body: `Renews on ${renewal.toLocaleDateString("en-IN")}.`, link: "/dashboard/subscription" });
   if (tenant.email) {
     await sendSubscriptionChangedEmail(tenant.email, { name: tenant.name || "there", schoolName: tenant.schoolName || "", packageName: pkg.name, price: negotiated, cycle: CYCLE_LABELS[input.billingCycle], renewalDate: renewal, paymentStatus: input.paymentStatus, invoiceNo, url: `${origin}/dashboard/subscription` });
   }
   return doc;
+}
+
+/**
+ * Upgrade or downgrade, judged by the packages' list prices (yearly, then
+ * monthly) and then by display order. Same package or a tie = "package_changed".
+ */
+async function changeDirection(fromId: string | null, to: Pick<ISubPackage, "_id" | "monthlyPrice" | "yearlyPrice" | "sortOrder">) {
+  if (!fromId || fromId === String(to._id)) return "package_changed" as const;
+  const from = await SubPackage.findById(fromId).select("monthlyPrice yearlyPrice sortOrder").lean();
+  if (!from) return "package_changed" as const;
+  const diff = (to.yearlyPrice || to.monthlyPrice * 12) - (from.yearlyPrice || from.monthlyPrice * 12) || (to.sortOrder ?? 0) - (from.sortOrder ?? 0);
+  return diff > 0 ? ("upgraded" as const) : diff < 0 ? ("downgraded" as const) : ("package_changed" as const);
 }
 
 export async function renewSubscription(

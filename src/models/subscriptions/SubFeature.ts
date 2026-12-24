@@ -1,5 +1,5 @@
 import mongoose, { Schema, type Document, type Model } from "mongoose";
-import { FEATURE_CATEGORIES, FEATURE_STATUSES, FEATURE_VISIBILITY, type FeatureCategory, type FeatureStatus, type FeatureVisibility } from "@/lib/subscriptions/options";
+import { FEATURE_STATUSES, FEATURE_VISIBILITY, type FeatureStatus, type FeatureVisibility } from "@/lib/subscriptions/options";
 
 // Feature Catalog (collection sub_features). Packages are built from these
 // keys; add-ons are sold from them. Nothing here is hardcoded at runtime --
@@ -11,7 +11,8 @@ export interface ISubFeature extends Document {
   description: string;
   /** "Learn more" bullet points shown to schools. */
   highlights: string[];
-  category: FeatureCategory;
+  /** Key of a SubCategory. */
+  category: string;
   icon: string;
   /** One-time ("lifetime") price; 0 = not sold one-time. */
   defaultPrice: number;
@@ -21,8 +22,12 @@ export interface ISubFeature extends Document {
   visibility: FeatureVisibility;
   /** Feature keys this one needs. */
   dependencies: string[];
-  /** Existing dashboard modules (sidebar featureKeys) this feature unlocks. */
+  /** Legacy (v1): module presets; superseded by pagePaths / apiPaths. */
   moduleKeys: string[];
+  /** Dashboard page prefixes this feature unlocks (e.g. /dashboard/exams). */
+  pagePaths: string[];
+  /** API prefixes this feature unlocks (e.g. /api/exams); blocked server-side without it. */
+  apiPaths: string[];
   /** Core features are part of every package and never sold alone. */
   isCore: boolean;
   sortOrder: number;
@@ -36,7 +41,7 @@ const schema = new Schema<ISubFeature>(
     name: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
     highlights: { type: [String], default: [] },
-    category: { type: String, enum: FEATURE_CATEGORIES, default: "core" },
+    category: { type: String, default: "core", trim: true },
     icon: { type: String, default: "Sparkles" },
     defaultPrice: { type: Number, default: 0, min: 0 },
     monthlyPrice: { type: Number, default: 0, min: 0 },
@@ -45,6 +50,8 @@ const schema = new Schema<ISubFeature>(
     visibility: { type: String, enum: FEATURE_VISIBILITY, default: "public" },
     dependencies: { type: [String], default: [] },
     moduleKeys: { type: [String], default: [] },
+    pagePaths: { type: [String], default: [] },
+    apiPaths: { type: [String], default: [] },
     isCore: { type: Boolean, default: false },
     sortOrder: { type: Number, default: 0 },
   },

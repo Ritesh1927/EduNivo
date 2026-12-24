@@ -2,7 +2,7 @@ import { connectDB } from "@/lib/db";
 import { requireSubAdmin } from "@/lib/subscriptions/auth";
 import { audit } from "@/lib/subscriptions/core";
 import { fail, handleError, isObjectId, ok } from "@/lib/subscriptions/http";
-import { packageUpdateSchema } from "@/lib/subscriptions/validation";
+import { packageUpdateSchema, sentOnly } from "@/lib/subscriptions/validation";
 import { cleanFeatureKeys, uniqueSlug } from "@/lib/subscriptions/packages";
 import { SubPackage } from "@/models/subscriptions/SubPackage";
 import { SubSchoolSubscription } from "@/models/subscriptions/SubSchoolSubscription";
@@ -30,7 +30,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     if (!isObjectId(id)) return fail("Package not found.", 404);
-    const patch = packageUpdateSchema.parse(await req.json());
+    const raw = await req.json();
+    const patch = sentOnly(packageUpdateSchema.parse(raw), raw);
     await connectDB();
     const pkg = await SubPackage.findById(id);
     if (!pkg) return fail("Package not found.", 404);
@@ -59,7 +60,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
     const pkg = await SubPackage.findById(id);
     if (!pkg) return fail("Package not found.", 404);
     const inUse = await SubSchoolSubscription.countDocuments({ packageId: pkg._id });
-    if (inUse) return fail(`${inUse} school${inUse === 1 ? " is" : "s are"} on this package. Archive it instead.`, 409);
+    if (inUse) return fail(`${inUse} school${inUse === 1 ? " is" : "s are"} on this package. Disable it instead.`, 409);
     await Promise.all([pkg.deleteOne(), SubSchoolPricing.deleteMany({ packageId: pkg._id })]);
     await audit(gate.actor, "package.deleted", "package", id, `${pkg.name} deleted`);
     return ok({ message: "Package deleted." });

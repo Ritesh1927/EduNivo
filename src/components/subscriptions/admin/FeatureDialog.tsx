@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Loader2, Puzzle, Save } from "lucide-react";
+import { Link2, Loader2, Plus, Puzzle, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { saRequest } from "@/lib/superAdminApi";
-import { FEATURE_CATEGORIES, FEATURE_CATEGORY_LABELS, FEATURE_KEY_RE, MODULE_ROUTES } from "@/lib/subscriptions/options";
+import { FEATURE_KEY_RE, MODULE_ROUTES, apiPathProblem, pagePathProblem, type CategoryRecord } from "@/lib/subscriptions/options";
 import { PRIMARY_CTA } from "@/components/super-admin/ui";
 import { FormBlock, FormField, Segmented, fieldClass } from "@/components/partners/admin/forms";
 import { FEATURE_ICON_NAMES, FeatureIcon } from "@/components/subscriptions/shared/icons";
@@ -30,18 +30,19 @@ type Form = {
   status: string;
   visibility: "public" | "private";
   dependencies: string[];
-  moduleKeys: string[];
+  pagePaths: string[];
+  apiPaths: string[];
   isCore: boolean;
   sortOrder: string;
 };
 
-function toForm(f: FeatureRecord | null): Form {
+function toForm(f: FeatureRecord | null, defaultCategory: string): Form {
   return {
     key: f?.key ?? "",
     name: f?.name ?? "",
     description: f?.description ?? "",
     highlights: (f?.highlights ?? []).join("\n"),
-    category: f?.category ?? "operations",
+    category: f?.category ?? defaultCategory,
     icon: f?.icon ?? "Sparkles",
     defaultPrice: String(f?.defaultPrice ?? 0),
     monthlyPrice: f ? String(f.monthlyPrice) : "",
@@ -49,7 +50,8 @@ function toForm(f: FeatureRecord | null): Form {
     status: f?.status ?? "active",
     visibility: f?.visibility ?? "public",
     dependencies: f?.dependencies ?? [],
-    moduleKeys: f?.moduleKeys ?? [],
+    pagePaths: f?.pagePaths ?? [],
+    apiPaths: f?.apiPaths ?? [],
     isCore: f?.isCore ?? false,
     sortOrder: String(f?.sortOrder ?? 0),
   };
@@ -57,8 +59,24 @@ function toForm(f: FeatureRecord | null): Form {
 
 const keyFrom = (name: string) => name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "f_$1").slice(0, 40);
 
-export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }: { open: boolean; feature: FeatureRecord | null; catalog: FeatureRecord[]; onOpenChange: (o: boolean) => void; onSaved: () => void }) {
-  const [form, setForm] = useState<Form>(() => toForm(feature));
+export function FeatureDialog({
+  open,
+  feature,
+  catalog,
+  categories,
+  defaultCategory,
+  onOpenChange,
+  onSaved,
+}: {
+  open: boolean;
+  feature: FeatureRecord | null;
+  catalog: FeatureRecord[];
+  categories: CategoryRecord[];
+  defaultCategory?: string;
+  onOpenChange: (o: boolean) => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = useState<Form>(() => toForm(feature, defaultCategory || categories[0]?.key || "operations"));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [keyTouched, setKeyTouched] = useState(false);
@@ -70,6 +88,7 @@ export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }:
     if (!isEdit && !FEATURE_KEY_RE.test(form.key)) e.key = "Lowercase letters, numbers and underscores, starting with a letter.";
     if (!isEdit && catalog.some((c) => c.key === form.key)) e.key = "This key is already used.";
     if (form.name.trim().length < 2) e.name = "Enter a feature name.";
+    if (!categories.some((c) => c.key === form.category)) e.category = "Choose a category.";
     for (const k of ["monthlyPrice", "yearlyPrice", "defaultPrice"] as const) {
       const n = Number(form[k]);
       if (form[k] === "" || Number.isNaN(n) || n < 0) e[k] = "Enter 0 or more.";
@@ -96,7 +115,8 @@ export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }:
       status: form.status,
       visibility: form.visibility,
       dependencies: form.dependencies,
-      moduleKeys: form.moduleKeys,
+      pagePaths: form.pagePaths,
+      apiPaths: form.apiPaths,
       isCore: form.isCore,
       sortOrder: Number(form.sortOrder) || 0,
     };
@@ -112,7 +132,17 @@ export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }:
     }
   };
 
-  const toggle = (k: "dependencies" | "moduleKeys", v: string) => set(k, form[k].includes(v) ? form[k].filter((x) => x !== v) : [...form[k], v]);
+  const toggle = (k: "dependencies", v: string) => set(k, form[k].includes(v) ? form[k].filter((x) => x !== v) : [...form[k], v]);
+  const presetOn = (k: string) => MODULE_ROUTES[k].paths.every((p) => form.pagePaths.includes(p)) && MODULE_ROUTES[k].apis.every((p) => form.apiPaths.includes(p));
+  const togglePreset = (k: string) => {
+    const m = MODULE_ROUTES[k];
+    const on = presetOn(k);
+    setForm((f) => ({
+      ...f,
+      pagePaths: on ? f.pagePaths.filter((p) => !m.paths.includes(p)) : [...new Set([...f.pagePaths, ...m.paths])],
+      apiPaths: on ? f.apiPaths.filter((p) => !m.apis.includes(p)) : [...new Set([...f.apiPaths, ...m.apis])],
+    }));
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
@@ -162,11 +192,11 @@ export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }:
                 <FormField label="Highlights (one per line)" htmlFor="ft-hl" hint="Shown under “Learn more”. Up to 8." className="sm:col-span-2">
                   <Textarea id="ft-hl" value={form.highlights} onChange={(e) => set("highlights", e.target.value)} rows={3} className="rounded-xl" />
                 </FormField>
-                <FormField label="Category" htmlFor="ft-cat">
+                <FormField label="Category" htmlFor="ft-cat" error={errors.category}>
                   <Select value={form.category} onValueChange={(v) => v && set("category", v)}>
                     <SelectTrigger id="ft-cat" className={cn(fieldClass, "w-full")}><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {FEATURE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{FEATURE_CATEGORY_LABELS[c]}</SelectItem>)}
+                      {categories.map((c) => <SelectItem key={c.key} value={c.key}>{c.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </FormField>
@@ -227,18 +257,27 @@ export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }:
                   <Switch checked={form.isCore} onCheckedChange={(v) => set("isCore", v)} aria-label="Core feature" />
                 </div>
               </div>
-              <fieldset className="mt-4">
-                <legend className="mb-1 text-[12.5px] font-semibold text-foreground/85">Unlocks these dashboard modules</legend>
-                <p className="mb-2 text-[11.5px] text-muted-foreground">Used only when feature access is enforced. Leave empty for features that don&apos;t have a module yet.</p>
+            </FormBlock>
+
+            <FormBlock icon={Link2} title="What it unlocks" description="When feature access is enforced, schools without this feature can't open these pages or call these APIs. Leave empty for a feature that doesn't have a module yet.">
+              <fieldset>
+                <legend className="mb-2 text-[12.5px] font-semibold text-foreground/85">Existing modules</legend>
                 <div className="flex flex-wrap gap-1.5">
                   {Object.entries(MODULE_ROUTES).map(([k, m]) => (
-                    <button key={k} type="button" aria-pressed={form.moduleKeys.includes(k)} onClick={() => toggle("moduleKeys", k)} className={cn("rounded-full px-3 py-1 text-[12px] font-medium ring-1 transition-colors", form.moduleKeys.includes(k) ? "bg-primary/10 text-primary ring-primary/40" : "text-muted-foreground ring-border hover:bg-muted")}>
+                    <button key={k} type="button" aria-pressed={presetOn(k)} onClick={() => togglePreset(k)} className={cn("rounded-full px-3 py-1 text-[12px] font-medium ring-1 transition-colors", presetOn(k) ? "bg-primary/10 text-primary ring-primary/40" : "text-muted-foreground ring-border hover:bg-muted")}>
                       {m.label}
                     </button>
                   ))}
                 </div>
               </fieldset>
-              <fieldset className="mt-4">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <PathList id="ft-pages" label="Dashboard pages" placeholder="/dashboard/hostel" value={form.pagePaths} onChange={(v) => set("pagePaths", v)} problem={pagePathProblem} />
+                <PathList id="ft-apis" label="API routes" placeholder="/api/hostel" value={form.apiPaths} onChange={(v) => set("apiPaths", v)} problem={apiPathProblem} />
+              </div>
+            </FormBlock>
+
+            <FormBlock icon={Puzzle} title="Dependencies">
+              <fieldset>
                 <legend className="mb-1 text-[12.5px] font-semibold text-foreground/85">Depends on</legend>
                 <p className="mb-2 text-[11.5px] text-muted-foreground">Schools must have these before buying this feature; packages pull them in automatically.</p>
                 <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
@@ -262,5 +301,55 @@ export function FeatureDialog({ open, feature, catalog, onOpenChange, onSaved }:
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A small list of route prefixes with inline validation. */
+function PathList({ id, label, placeholder, value, onChange, problem }: { id: string; label: string; placeholder: string; value: string[]; onChange: (v: string[]) => void; problem: (p: string) => string | null }) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const add = () => {
+    const p = draft.trim().toLowerCase().replace(/\/+$/, "");
+    if (!p) return;
+    const why = problem(p);
+    if (why) return setError(why);
+    if (!value.includes(p)) onChange([...value, p]);
+    setDraft("");
+    setError("");
+  };
+  return (
+    <FormField label={label} htmlFor={id} error={error} hint="Everything under the path is included.">
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          value={draft}
+          placeholder={placeholder}
+          aria-invalid={!!error}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          className={cn(fieldClass, "font-mono text-[12.5px]")}
+        />
+        <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" onClick={add} aria-label={`Add ${label.toLowerCase()}`}>
+          <Plus className="h-4 w-4" />
+        </Button>
+      </div>
+      {value.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5">
+          {value.map((p) => (
+            <li key={p} className="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 font-mono text-[11.5px]">
+              {p}
+              <button type="button" onClick={() => onChange(value.filter((x) => x !== p))} aria-label={`Remove ${p}`} className="rounded text-muted-foreground hover:text-foreground">
+                <X className="h-3 w-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </FormField>
   );
 }

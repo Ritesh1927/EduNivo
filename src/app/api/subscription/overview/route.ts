@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/db";
 import { requireSchoolAdmin } from "@/lib/subscriptions/auth";
-import { ensureCatalog, featurePricesFor, getSubSettings, schoolAccess, subscriptionView } from "@/lib/subscriptions/core";
+import { ensureCatalog, featurePricesFor, getSubSettings, listCategories, schoolAccess, subscriptionView } from "@/lib/subscriptions/core";
+import { SubUpgradeRequest } from "@/models/subscriptions/SubUpgradeRequest";
 import { handleError, ok } from "@/lib/subscriptions/http";
 import { razorpayEnabled } from "@/lib/subscriptions/orders";
 import { SubFeature } from "@/models/subscriptions/SubFeature";
@@ -20,18 +21,20 @@ export async function GET(req: Request) {
     await ensureCatalog();
     await connectDB();
     const { schoolId } = gate.actor;
-    const [settings, access, features, licenses, dueInvoices, notifications, unread, openOrders] = await Promise.all([
+    const [settings, access, features, licenses, dueInvoices, notifications, unread, openOrders, categories, openRequest] = await Promise.all([
       getSubSettings(),
       schoolAccess(schoolId),
-      SubFeature.find({ $or: [{ visibility: "public" }, { isCore: true }] }).sort({ category: 1, sortOrder: 1 }).lean(),
+      SubFeature.find({ $or: [{ visibility: "public" }, { isCore: true }] }).sort({ sortOrder: 1, name: 1 }).lean(),
       SubLicense.find({ schoolId }).sort({ createdAt: -1 }).limit(50).lean(),
       SubInvoice.find({ schoolId, status: "due" }).sort({ dueDate: 1 }).select("invoiceNo total dueDate kind issuedAt").lean(),
       SubNotification.find({ audience: "school", schoolId }).sort({ createdAt: -1 }).limit(8).lean(),
       SubNotification.countDocuments({ audience: "school", schoolId, read: false }),
       SubOrder.find({ schoolId, status: { $in: ["pending", "payment_pending"] } }).sort({ createdAt: -1 }).limit(5).select("orderNo total items status createdAt razorpayOrderId").lean(),
+      listCategories(),
+      SubUpgradeRequest.findOne({ schoolId, status: "open" }).sort({ createdAt: -1 }).select("toPackageName billingCycle createdAt").lean(),
     ]);
     const sub = access.subscription;
-    const pkg = sub ? await SubPackage.findById(sub.packageId).select("name tagline color description").lean() : null;
+    const pkg = sub ? await SubPackage.findById(sub.packageId).select("name tagline color description highlights badge icon iconImage").lean() : null;
     // Private features this school was given still show up (as included).
     const extra = await SubFeature.find({ key: { $in: access.featureKeys }, visibility: "private" }).lean();
     const all = [...features, ...extra.filter((e) => !features.some((f) => f.key === e.key))];
@@ -62,6 +65,8 @@ export async function GET(req: Request) {
         subscription: sub ? subscriptionView(sub) : null,
         package: pkg,
         features: data,
+        categories,
+        openRequest,
         licenses,
         dueInvoices,
         openOrders,

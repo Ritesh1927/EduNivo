@@ -14,8 +14,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSaData } from "@/components/partners/admin/kit";
 import { announceSubscriptionChange, schoolRequest } from "@/lib/subscriptions/client";
-import { FEATURE_CATEGORIES, FEATURE_CATEGORY_LABELS, formatMoney, roundMoney, type FeatureCategory } from "@/lib/subscriptions/options";
-import { CATEGORY_TINT, FeatureIcon } from "@/components/subscriptions/shared/icons";
+import { categoryName, formatMoney, roundMoney, type CategoryRecord } from "@/lib/subscriptions/options";
+import { FeatureIcon, categoryTint } from "@/components/subscriptions/shared/icons";
 import { fmtDate } from "@/components/subscriptions/shared/status";
 import { FeatureDetailDialog } from "@/components/subscriptions/school/FeatureDetailDialog";
 import { payOrder, type GatewayCheckout } from "@/components/subscriptions/school/checkout";
@@ -77,7 +77,7 @@ function Store() {
   // null = untouched, so ?add=<key> can seed the cart without an effect.
   const [cartState, setCartState] = useState<CartItem[] | null>(null);
   const [cycles, setCycles] = useState<Record<string, AddonCycle>>({});
-  const [category, setCategory] = useState<"all" | FeatureCategory>("all");
+  const [category, setCategory] = useState<string>("all");
   const [q, setQ] = useState("");
   const [learn, setLearn] = useState<SchoolFeature | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -114,7 +114,8 @@ function Store() {
   const shown = buyable.filter(
     (f) => (category === "all" || f.category === category) && (!needle || f.name.toLowerCase().includes(needle) || f.description.toLowerCase().includes(needle)),
   );
-  const categories = FEATURE_CATEGORIES.filter((c) => buyable.some((f) => f.category === c));
+  const allCategories: CategoryRecord[] = data.categories ?? [];
+  const categories = allCategories.filter((c) => buyable.some((f) => f.category === c.key)).map((c) => c.key);
 
   const cycleOf = (f: SchoolFeature) => cart.find((i) => i.key === f.key)?.cycle ?? cycles[f.key] ?? defaultCycle(f);
 
@@ -262,7 +263,7 @@ function Store() {
                       category === c ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:text-foreground",
                     )}
                   >
-                    {c === "all" ? "All" : FEATURE_CATEGORY_LABELS[c]}
+                    {c === "all" ? "All" : categoryName(c, allCategories)}
                   </button>
                 ))}
               </div>
@@ -287,6 +288,7 @@ function Store() {
                     cycle={cycleOf(f)}
                     inCart={cart.some((i) => i.key === f.key)}
                     names={names}
+                    categories={allCategories}
                     byKey={byKey}
                     onCycle={(c) => setCycle(f, c)}
                     onAdd={() => add(f)}
@@ -332,7 +334,7 @@ function Store() {
         </SheetContent>
       </Sheet>
 
-      <FeatureDetailDialog feature={learn} names={names} onClose={() => setLearn(null)} storeEnabled={false} />
+      <FeatureDetailDialog feature={learn} names={names} categories={data.categories} onClose={() => setLearn(null)} storeEnabled={false} />
 
       <Dialog open={!!done} onOpenChange={(o) => !o && setDone(null)}>
         <DialogContent className="sm:max-w-md">
@@ -387,12 +389,13 @@ function withDependencies(start: CartItem[], byKey: Map<string, SchoolFeature>):
 }
 
 function StoreCard({
-  f, cycle, inCart, names, byKey, onCycle, onAdd, onRemove, onLearn,
+  f, cycle, inCart, names, categories, byKey, onCycle, onAdd, onRemove, onLearn,
 }: {
   f: SchoolFeature;
   cycle: AddonCycle;
   inCart: boolean;
   names: Map<string, string>;
+  categories: CategoryRecord[];
   byKey: Map<string, SchoolFeature>;
   onCycle: (c: AddonCycle) => void;
   onAdd: () => void;
@@ -408,11 +411,11 @@ function StoreCard({
   return (
     <article className={cn("card-premium flex flex-col p-5 transition-shadow", inCart && "ring-2 ring-primary/60")}>
       <div className="flex items-start gap-3">
-        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", CATEGORY_TINT[f.category])}>
+        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl", categoryTint(f.category, categories))}>
           <FeatureIcon name={f.icon} className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{FEATURE_CATEGORY_LABELS[f.category as FeatureCategory] ?? f.category}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{categoryName(f.category, categories)}</p>
           <h3 className="font-semibold leading-tight">{f.name}</h3>
         </div>
         {f.renewable && f.license?.endDate && <span className="shrink-0 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">Ends {fmtDate(f.license.endDate)}</span>}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
-  AlertTriangle, BadgeCheck, Bell, CalendarClock, Check, CheckCheck, CreditCard, KeyRound, Layers, Loader2, Lock, Package, ReceiptText, ShoppingCart, Sparkles, X,
+  AlertTriangle, BadgeCheck, Bell, CalendarClock, Check, CheckCheck, CreditCard, Crown, KeyRound, Layers, Loader2, Lock, Package, ReceiptText, ShoppingCart, Sparkles, X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { PageHeader } from "@/components/PageHeader";
@@ -15,8 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSaData } from "@/components/partners/admin/kit";
 import { timeAgo } from "@/lib/bugReports/client";
 import { schoolRequest } from "@/lib/subscriptions/client";
-import { CYCLE_LABELS, FEATURE_CATEGORIES, FEATURE_CATEGORY_LABELS, formatMoney } from "@/lib/subscriptions/options";
-import { CATEGORY_TINT, FeatureIcon, packageTheme } from "@/components/subscriptions/shared/icons";
+import { CYCLE_LABELS, formatMoney, groupByCategory, type CategoryRecord } from "@/lib/subscriptions/options";
+import { FeatureIcon, categoryTint, packageTheme } from "@/components/subscriptions/shared/icons";
 import { LicenseStatus, fmtDate } from "@/components/subscriptions/shared/status";
 import { FeatureDetailDialog } from "@/components/subscriptions/school/FeatureDetailDialog";
 import { InvoicesTable, OrdersTable, TransactionsTable } from "@/components/subscriptions/school/HistoryTables";
@@ -128,11 +128,16 @@ function SubscriptionView() {
         subtitle={`${data.school.name} · plan, add-ons, invoices and payments`}
         accent="primary"
         actions={
-          data.store.enabled ? (
-            <Button nativeButton={false} render={<Link href="/dashboard/subscription/store" />} className="h-10 rounded-xl bg-gradient-to-r from-primary to-accent font-semibold shadow-md shadow-primary/25">
-              <ShoppingCart className="h-4 w-4" /> Add-on Store
+          <>
+            <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/subscription/plans" />} className="h-10 rounded-xl font-semibold">
+              <Crown className="h-4 w-4" /> Compare plans
             </Button>
-          ) : undefined
+            {data.store.enabled && (
+              <Button nativeButton={false} render={<Link href="/dashboard/subscription/store" />} className="h-10 rounded-xl bg-gradient-to-r from-primary to-accent font-semibold shadow-md shadow-primary/25">
+                <ShoppingCart className="h-4 w-4" /> Add-on Store
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -226,7 +231,7 @@ function SubscriptionView() {
         </TabsList>
 
         <TabsContent value="features" className="pt-2">
-          <FeatureList features={features} storeEnabled={data.store.enabled} onLearn={setLearn} />
+          <FeatureList features={features} categories={data.categories ?? []} storeEnabled={data.store.enabled} onLearn={setLearn} />
         </TabsContent>
 
         <TabsContent value="licenses" className="pt-2">
@@ -306,7 +311,7 @@ function SubscriptionView() {
         </TabsContent>
       </Tabs>
 
-      <FeatureDetailDialog feature={learn} names={names} onClose={() => setLearn(null)} storeEnabled={data.store.enabled} />
+      <FeatureDetailDialog feature={learn} names={names} categories={data.categories} onClose={() => setLearn(null)} storeEnabled={data.store.enabled} />
     </div>
   );
 }
@@ -351,7 +356,7 @@ function PlanHero({ data, loading }: { data: SchoolOverview; loading: boolean })
   const status = sub.effectiveStatus;
   const warn = status === "expired" || status === "suspended" || (days != null && days <= 15);
   return (
-    <section className={cn("relative overflow-hidden rounded-3xl bg-gradient-to-br p-6 text-white shadow-lg sm:p-8", theme.gradient, loading && "opacity-90")}>
+    <section className={cn("relative overflow-hidden rounded-3xl bg-gradient-to-br p-6 text-white shadow-lg sm:p-8", theme.gradient, loading && "opacity-90")} style={theme.style}>
       <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-white/12 blur-2xl" aria-hidden />
       <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-black/10 blur-3xl" aria-hidden />
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -421,12 +426,12 @@ const FILTERS = [
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
-function FeatureList({ features, storeEnabled, onLearn }: { features: SchoolFeature[]; storeEnabled: boolean; onLearn: (f: SchoolFeature) => void }) {
+function FeatureList({ features, categories, storeEnabled, onLearn }: { features: SchoolFeature[]; categories: CategoryRecord[]; storeEnabled: boolean; onLearn: (f: SchoolFeature) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const groups = useMemo(() => {
     const shown = features.filter((f) => filter === "all" || f.state === filter || (filter === "locked" && f.state === "coming_soon"));
-    return FEATURE_CATEGORIES.map((c) => ({ category: c, items: shown.filter((f) => f.category === c) })).filter((g) => g.items.length > 0);
-  }, [features, filter]);
+    return groupByCategory(shown, categories);
+  }, [features, filter, categories]);
   const count = (v: Filter) => (v === "all" ? features.length : features.filter((f) => f.state === v || (v === "locked" && f.state === "coming_soon")).length);
 
   return (
@@ -449,11 +454,11 @@ function FeatureList({ features, storeEnabled, onLearn }: { features: SchoolFeat
       </div>
       {groups.length === 0 && <p className="card-premium px-5 py-14 text-center text-sm text-muted-foreground">Nothing here.</p>}
       {groups.map((g) => (
-        <section key={g.category}>
-          <h3 className="mb-2.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{FEATURE_CATEGORY_LABELS[g.category]}</h3>
+        <section key={g.key}>
+          <h3 className="mb-2.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{g.name}</h3>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {g.items.map((f) => (
-              <FeatureCard key={f.key} f={f} storeEnabled={storeEnabled} onLearn={() => onLearn(f)} />
+              <FeatureCard key={f.key} f={f} categories={categories} storeEnabled={storeEnabled} onLearn={() => onLearn(f)} />
             ))}
           </div>
         </section>
@@ -462,13 +467,13 @@ function FeatureList({ features, storeEnabled, onLearn }: { features: SchoolFeat
   );
 }
 
-function FeatureCard({ f, storeEnabled, onLearn }: { f: SchoolFeature; storeEnabled: boolean; onLearn: () => void }) {
+function FeatureCard({ f, categories, storeEnabled, onLearn }: { f: SchoolFeature; categories: CategoryRecord[]; storeEnabled: boolean; onLearn: () => void }) {
   const locked = f.state === "locked";
   const from = cheapestPrice(f);
   return (
     <article className={cn("card-premium flex flex-col p-4", locked && "bg-muted/30")}>
       <div className="flex items-start gap-3">
-        <span className={cn("relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", locked || f.state === "coming_soon" ? "bg-muted text-muted-foreground" : CATEGORY_TINT[f.category])}>
+        <span className={cn("relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", locked || f.state === "coming_soon" ? "bg-muted text-muted-foreground" : categoryTint(f.category, categories))}>
           <FeatureIcon name={f.icon} className="h-[18px] w-[18px]" />
           {locked && (
             <span className="absolute -bottom-1 -right-1 text-[13px] leading-none" aria-hidden>

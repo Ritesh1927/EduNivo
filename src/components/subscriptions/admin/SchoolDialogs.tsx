@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { saRequest } from "@/lib/superAdminApi";
-import { CYCLE_LABELS, CYCLE_MONTHS, FEATURE_CATEGORY_LABELS, addMonths, formatMoney, type PaymentMethod, type SubscriptionCycle } from "@/lib/subscriptions/options";
+import { CYCLE_LABELS, CYCLE_MONTHS, addMonths, categoryName, formatMoney, type PaymentMethod, type SubscriptionCycle } from "@/lib/subscriptions/options";
 import { PRIMARY_CTA } from "@/components/super-admin/ui";
 import { FormBlock, FormField, Segmented, fieldClass } from "@/components/partners/admin/forms";
 import { useSaData } from "@/components/partners/admin/kit";
@@ -279,7 +279,7 @@ interface CatalogLite {
   status: string;
 }
 
-export function ExtraFeaturesDialog({ open, onOpenChange, sub, catalog, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; sub: SubscriptionRecord; catalog: CatalogLite[]; onDone: () => void }) {
+export function ExtraFeaturesDialog({ open, onOpenChange, sub, catalog, categories = [], onDone }: { open: boolean; onOpenChange: (o: boolean) => void; sub: SubscriptionRecord; catalog: CatalogLite[]; categories?: { key: string; name: string }[]; onDone: () => void }) {
   const [keys, setKeys] = useState<string[]>(sub.extraFeatureKeys);
   const [busy, setBusy] = useState(false);
   const candidates = catalog.filter((f) => !f.isCore && !sub.featureKeys.includes(f.key));
@@ -315,7 +315,7 @@ export function ExtraFeaturesDialog({ open, onOpenChange, sub, catalog, onDone }
                       <FeatureIcon name={f.icon} className="h-4 w-4 text-primary" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{f.name}</span>
-                        <span className="block text-[11.5px] text-muted-foreground">{FEATURE_CATEGORY_LABELS[f.category as keyof typeof FEATURE_CATEGORY_LABELS] ?? f.category}</span>
+                        <span className="block text-[11.5px] text-muted-foreground">{categoryName(f.category, categories)}</span>
                       </span>
                       <Switch checked={on} onCheckedChange={(v) => setKeys((k) => (v ? [...k, f.key] : k.filter((x) => x !== f.key)))} aria-label={f.name} />
                     </label>

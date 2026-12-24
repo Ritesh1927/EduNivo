@@ -16,7 +16,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { getToken, type AuthUser, type UserRole } from "@/contexts/AuthContext";
 import { apiGet } from "@/lib/api";
-import { useModuleAccess } from "@/lib/subscriptions/client";
+import { followsSubscription, lockedPageFor, useSubscriptionAccess } from "@/lib/subscriptions/client";
 import type { LucideIcon } from "lucide-react";
 
 interface NavItem {
@@ -181,7 +181,7 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
   const [allowedPages, setAllowedPages] = useState<string[] | null>(null);
   const [allowedFeatures, setAllowedFeatures] = useState<string[] | null>(null);
   const [openSections, setOpenSections] = useState<string[] | null>(null);
-  const subscriptionModules = useModuleAccess(user.role === "schooladmin" || user.role === "teacher" || user.role === "parent");
+  const subscriptionAccess = useSubscriptionAccess(followsSubscription(user.role));
 
   useEffect(() => {
     // Non-teaching staff use the Role system (fetched below) instead --
@@ -227,7 +227,7 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
     }
     if (item.featureKey && allowedFeatures && allowedFeatures.length > 0 && !allowedFeatures.includes(item.featureKey)) return false;
     // Subscription module gate: null (the default) = no restriction.
-    if (item.featureKey && subscriptionModules && !subscriptionModules.includes(item.featureKey)) return false;
+    if (lockedPageFor(item.href, subscriptionAccess)) return false;
     return true;
   });
   const sections = groupBySection(navItems);

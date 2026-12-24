@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Ban, BadgeIndianRupee, CalendarClock, CheckCircle2, Eye, History, KeyRound, Layers, Lock, MoreHorizontal, Package, PauseCircle, PlayCircle,
+  ArrowLeft, ArrowUpRight, Ban, BadgeIndianRupee, CalendarClock, CheckCircle2, Eye, History, KeyRound, Layers, Lock, MoreHorizontal, Package, PauseCircle, PlayCircle,
   Puzzle, Receipt, RotateCw, School, ShoppingCart, Sparkles, Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -12,12 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { saRequest } from "@/lib/superAdminApi";
-import { CYCLE_LABELS, FEATURE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS, formatMoney, type PaymentMethod } from "@/lib/subscriptions/options";
+import { CYCLE_LABELS, PAYMENT_METHOD_LABELS, categoryName, formatMoney, type PaymentMethod } from "@/lib/subscriptions/options";
 import { AdminPanel, EmptyBlock, ErrorBlock, KpiCard, Meter, PRIMARY_CTA, SURFACE, StatusPill } from "@/components/super-admin/ui";
 import { FilterTabs, useSaData } from "@/components/partners/admin/kit";
 import { FeatureIcon } from "@/components/subscriptions/shared/icons";
 import { InvoiceStatus, LicenseStatus, OrderStatusPill, PayStatus, SubStatus, fmtDate } from "@/components/subscriptions/shared/status";
-import type { InvoiceRecord, LicenseRecord, OrderRecord, PaymentRecord, SubscriptionRecord } from "@/components/subscriptions/shared/types";
+import type { InvoiceRecord, LicenseRecord, OrderRecord, PaymentRecord, SubscriptionRecord, UpgradeRequestRecord } from "@/components/subscriptions/shared/types";
 import { AssignDialog, ExtraFeaturesDialog, GrantLicenseDialog, RenewDialog } from "@/components/subscriptions/admin/SchoolDialogs";
 import { ExtendLicenseDialog, ReasonDialog, RecordPaymentDialog } from "@/components/subscriptions/admin/ActionDialogs";
 
@@ -34,6 +34,8 @@ interface Detail {
   packagePricing: { _id: string; packageId: { _id: string; name: string } | null; monthlyPrice: number; yearlyPrice: number; validUntil: string | null; notes: string }[];
   featurePricing: { _id: string; featureKey: string; monthlyPrice: number; yearlyPrice: number; validUntil: string | null; notes: string }[];
   catalog: { key: string; name: string; category: string; icon: string; isCore: boolean; status: string }[];
+  categories: { key: string; name: string }[];
+  upgradeRequests: UpgradeRequestRecord[];
   enforceFeatureAccess: boolean;
   totals: { spend: number; payments: number; dueAmount: number; dueCount: number };
 }
@@ -117,6 +119,23 @@ export default function SchoolSubscriptionDetailPage({ params }: { params: Promi
           )}
         </div>
       </div>
+
+      {(data.upgradeRequests ?? []).filter((r) => r.status === "open").map((r) => (
+        <div key={r._id} className="flex flex-col gap-3 rounded-2xl bg-primary/[0.06] p-4 ring-1 ring-primary/25 sm:flex-row sm:items-center">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white"><ArrowUpRight className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1 text-[13px]">
+            <p className="font-semibold">
+              {r.requestedByName || "The school admin"} asked to move {r.fromPackageName ? `from ${r.fromPackageName} ` : ""}to {r.toPackageName} ({r.billingCycle})
+            </p>
+            <p className="text-muted-foreground">{fmtDate(r.createdAt)}{r.message ? ` · “${r.message}”` : ""}</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button className={cn("h-9 px-3", PRIMARY_CTA)} onClick={() => setDialog("assign")}><Package className="h-4 w-4" /> Change plan</Button>
+            <Button variant="outline" className="h-9 rounded-xl" onClick={() => run({ status: "done" }, `/superadmin/subscriptions/upgrade-requests/${r._id}`)}><CheckCircle2 className="h-4 w-4" /> Mark done</Button>
+            <Button variant="ghost" className="h-9 rounded-xl" onClick={() => run({ status: "declined" }, `/superadmin/subscriptions/upgrade-requests/${r._id}`)}>Decline</Button>
+          </div>
+        </div>
+      ))}
 
       {!sub ? (
         <AdminPanel>
@@ -211,7 +230,7 @@ export default function SchoolSubscriptionDetailPage({ params }: { params: Promi
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className={cn("truncate text-[13px] font-semibold", !on && "text-muted-foreground")}>{f.name}</p>
-                    <p className="text-[11.5px] text-muted-foreground">{FEATURE_CATEGORY_LABELS[f.category as keyof typeof FEATURE_CATEGORY_LABELS]}</p>
+                    <p className="text-[11.5px] text-muted-foreground">{categoryName(f.category, data.categories ?? [])}</p>
                   </div>
                   {inPlan ? <StatusPill label="In plan" tone="success" /> : extra ? <StatusPill label="Extra" tone="progress" /> : addon ? <StatusPill label="Add-on" tone="info" /> : <StatusPill label="Locked" tone="neutral" />}
                 </div>
@@ -335,7 +354,7 @@ export default function SchoolSubscriptionDetailPage({ params }: { params: Promi
 
       {dialog === "assign" && <AssignDialog open onOpenChange={(o) => !o && setDialog(null)} schoolId={schoolId} schoolName={school.name} current={sub} onDone={reload} />}
       {dialog === "renew" && sub && <RenewDialog open onOpenChange={(o) => !o && setDialog(null)} sub={sub} onDone={reload} />}
-      {dialog === "extra" && sub && <ExtraFeaturesDialog open onOpenChange={(o) => !o && setDialog(null)} sub={sub} catalog={data.catalog} onDone={reload} />}
+      {dialog === "extra" && sub && <ExtraFeaturesDialog open onOpenChange={(o) => !o && setDialog(null)} sub={sub} catalog={data.catalog} categories={data.categories} onDone={reload} />}
       {dialog === "grant" && <GrantLicenseDialog open onOpenChange={(o) => !o && setDialog(null)} schoolId={schoolId} catalog={data.catalog} onDone={reload} />}
       {(dialog === "suspend" || dialog === "cancel") && (
         <ReasonDialog

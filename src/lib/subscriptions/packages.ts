@@ -1,3 +1,4 @@
+import type { Model } from "mongoose";
 import { SubPackage } from "@/models/subscriptions/SubPackage";
 import { SubFeature } from "@/models/subscriptions/SubFeature";
 
@@ -34,4 +35,15 @@ export async function cleanFeatureKeys(keys: string[]): Promise<string[]> {
   for (const f of all.filter((x) => x.isCore)) add(f.key);
   for (const k of keys) add(k);
   return out;
+}
+
+/**
+ * Saves a drag-and-drop order: `ids` become sortOrder 1..n. Ids that aren't
+ * valid ObjectIds are ignored; documents not listed keep their order.
+ */
+export async function applyOrder(model: Model<any>, ids: string[]): Promise<number> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const valid = [...new Set(ids)].filter((id) => /^[a-f\d]{24}$/i.test(id));
+  if (!valid.length) return 0;
+  const res = await model.bulkWrite(valid.map((id, i) => ({ updateOne: { filter: { _id: id }, update: { $set: { sortOrder: i + 1 } } } })));
+  return res.matchedCount;
 }

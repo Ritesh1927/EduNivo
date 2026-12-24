@@ -9,7 +9,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { getToken, type AuthUser, type UserRole } from "@/contexts/AuthContext";
 import { apiGet } from "@/lib/api";
-import { useModuleAccess } from "@/lib/subscriptions/client";
+import { followsSubscription, lockedPageFor, useSubscriptionAccess } from "@/lib/subscriptions/client";
 
 // Mirrors NAV_BY_ROLE in components/dashboard/AppSidebar.tsx -- kept as a
 // separate, additive config (rather than importing from AppSidebar) so the
@@ -135,7 +135,7 @@ interface LicenseResponse {
 export function useNavAccess(user: AuthUser): NavSection[] {
   const [allowedPages, setAllowedPages] = useState<string[] | null>(null);
   const [allowedFeatures, setAllowedFeatures] = useState<string[] | null>(null);
-  const subscriptionModules = useModuleAccess(user.role === "schooladmin" || user.role === "teacher" || user.role === "parent");
+  const subscriptionAccess = useSubscriptionAccess(followsSubscription(user.role));
 
   useEffect(() => {
     if (user.role !== "teacher") return;
@@ -159,7 +159,7 @@ export function useNavAccess(user: AuthUser): NavSection[] {
     if (item.pageKey && allowedPages && allowedPages.length > 0 && !allowedPages.includes(item.pageKey)) return false;
     if (item.featureKey && allowedFeatures && allowedFeatures.length > 0 && !allowedFeatures.includes(item.featureKey)) return false;
     // Subscription module gate: null (the default) = no restriction.
-    if (item.featureKey && subscriptionModules && !subscriptionModules.includes(item.featureKey)) return false;
+    if (lockedPageFor(item.href, subscriptionAccess)) return false;
     return true;
   });
 

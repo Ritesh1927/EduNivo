@@ -41,8 +41,8 @@ const INV: Record<string, [string, StatusTone]> = {
 };
 const PKG: Record<string, [string, StatusTone]> = {
   draft: ["Draft", "neutral"],
-  published: ["Published", "success"],
-  archived: ["Archived", "danger"],
+  published: ["Enabled", "success"],
+  archived: ["Disabled", "neutral"],
 };
 
 function pill(map: Record<string, [string, StatusTone]>, s: string, className?: string) {

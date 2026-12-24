@@ -11,8 +11,10 @@ import { SubPackage } from "@/models/subscriptions/SubPackage";
 import { SubLicense } from "@/models/subscriptions/SubLicense";
 import { SubSchoolSubscription, type ISubSchoolSubscription } from "@/models/subscriptions/SubSchoolSubscription";
 import { SubFeaturePricing } from "@/models/subscriptions/SubFeaturePricing";
-import { SEED_FEATURES, SEED_PACKAGES } from "./catalogSeed";
-import { daysUntil, roundMoney, type AddonCycle } from "./options";
+import { SubCategory } from "@/models/subscriptions/SubCategory";
+import { clearAccessCache } from "./access";
+import { CATALOG_VERSION, SEED_FEATURES, SEED_PACKAGES } from "./catalogSeed";
+import { DEFAULT_CATEGORIES, MODULE_ROUTES, daysUntil, roundMoney, type AddonCycle } from "./options";
 import type { Actor } from "./auth";
 
 // Shared services for the subscription module: settings, numbering, audit,
@@ -91,6 +93,9 @@ export async function audit(actor: { id: string; name: string; role: Actor["role
 }
 
 export async function history(schoolId: string | Types.ObjectId, action: string, summary: string, by: { name: string; role: "superadmin" | "schooladmin" | "system" }, meta: Record<string, unknown> = {}) {
+  // Every ownership change (assign, renew, add-on, licence, refund...) is
+  // recorded here, so this is the one place the access cache must reset.
+  clearAccessCache(String(schoolId));
   try {
     await SubHistory.create({ schoolId, action, summary, byName: by.name, byRole: by.role, meta });
   } catch (err) {
@@ -118,30 +123,86 @@ export async function notifySubAdmins(n: { type: string; title: string; body?: s
 
 let seeded = false;
 
-/** Seeds the default catalog and packages into an EMPTY module, once. Never overwrites edits. */
+const seedFeatureDoc = (f: (typeof SEED_FEATURES)[number], i: number) => ({
+  ...f,
+  dependencies: f.dependencies ?? [],
+  pagePaths: f.pagePaths ?? [],
+  apiPaths: f.apiPaths ?? [],
+  moduleKeys: [],
+  isCore: !!f.isCore,
+  status: f.status ?? "active",
+  visibility: "public" as const,
+  sortOrder: i + 1,
+});
+const seedPackageDoc = (p: (typeof SEED_PACKAGES)[number]) => ({
+  ...p,
+  iconImage: "",
+  notes: "",
+  visibility: "public" as const,
+  status: "published" as const,
+  publishedAt: new Date(),
+  maxUsers: null,
+});
+/** Never edited since it was seeded (createdAt === updatedAt). */
+const untouched = { $expr: { $eq: ["$createdAt", "$updatedAt"] } };
+
+/**
+ * Seeds the default categories, catalog and packages into an empty module,
+ * and upgrades an older seed (catalogVersion) additively: new categories
+ * and features are inserted, and seed features/packages the Super Admin has
+ * never edited are refreshed to the current templates. Anything edited is
+ * left exactly as it is.
+ */
 export async function ensureCatalog(): Promise<void> {
   if (seeded) return;
   await connectDB();
+  const settings = await SubSettings.findOneAndUpdate({ _id: "global" }, { $setOnInsert: { _id: "global" } }, { upsert: true, returnDocument: "after" }).lean();
+  if ((settings?.catalogVersion ?? 0) >= CATALOG_VERSION) {
+    seeded = true;
+    return;
+  }
   const [features, packages] = await Promise.all([SubFeature.estimatedDocumentCount(), SubPackage.estimatedDocumentCount()]);
-  if (features === 0) {
+
+  await SubCategory.bulkWrite(DEFAULT_CATEGORIES.map((c) => ({ updateOne: { filter: { key: c.key }, update: { $setOnInsert: c }, upsert: true } })));
+  await SubFeature.bulkWrite(SEED_FEATURES.map((f, i) => ({ updateOne: { filter: { key: f.key }, update: { $setOnInsert: seedFeatureDoc(f, i) }, upsert: true } })));
+
+  if (features > 0) {
+    // Upgrading a v1 catalog: refresh untouched seed features; give edited ones paths from their old module presets.
     await SubFeature.bulkWrite(
-      SEED_FEATURES.map((f, i) => ({
-        updateOne: {
-          filter: { key: f.key },
-          update: { $setOnInsert: { ...f, dependencies: f.dependencies ?? [], moduleKeys: f.moduleKeys ?? [], isCore: !!f.isCore, status: f.status ?? "active", visibility: "public", sortOrder: i + 1 } },
-          upsert: true,
-        },
-      })),
+      SEED_FEATURES.map((f, i) => {
+        const { key, ...rest } = seedFeatureDoc(f, i);
+        // timestamps: false keeps them "untouched" for the next catalog version.
+        return { updateOne: { filter: { key, ...untouched }, update: { $set: rest }, timestamps: false } };
+      }),
     );
+    const legacy = await SubFeature.find({ moduleKeys: { $ne: [] }, pagePaths: { $size: 0 } }).select("moduleKeys").lean();
+    for (const f of legacy) {
+      const keys = (f.moduleKeys || []).filter((k) => MODULE_ROUTES[k]);
+      await SubFeature.updateOne(
+        { _id: f._id },
+        { $set: { pagePaths: keys.flatMap((k) => MODULE_ROUTES[k].paths), apiPaths: keys.flatMap((k) => MODULE_ROUTES[k].apis) } },
+        { timestamps: false },
+      );
+    }
   }
   if (packages === 0) {
+    await SubPackage.bulkWrite(SEED_PACKAGES.map((p) => ({ updateOne: { filter: { slug: p.slug }, update: { $setOnInsert: seedPackageDoc(p) }, upsert: true } })));
+  } else {
     await SubPackage.bulkWrite(
-      SEED_PACKAGES.map((p) => ({
-        updateOne: { filter: { slug: p.slug }, update: { $setOnInsert: { ...p, status: "published", publishedAt: new Date(), maxUsers: null } }, upsert: true },
-      })),
+      SEED_PACKAGES.map((p) => {
+        const { slug, ...rest } = seedPackageDoc(p);
+        return { updateOne: { filter: { slug, ...untouched }, update: { $set: rest }, timestamps: false } };
+      }),
     );
   }
+  await SubSettings.updateOne({ _id: "global" }, { $set: { catalogVersion: CATALOG_VERSION } });
   seeded = true;
+}
+
+/** Feature categories in display order (seeding first if needed). */
+export async function listCategories() {
+  await ensureCatalog();
+  return SubCategory.find().sort({ sortOrder: 1, name: 1 }).lean();
 }
 
 // ---- License expiry ---------------------------------------------------------
@@ -218,19 +279,4 @@ export async function schoolAccess(schoolId: string): Promise<SchoolAccess> {
   const addonKeys = [...new Set(licenses.filter((l) => !l.endDate || new Date(l.endDate).getTime() >= now).map((l) => l.featureKey))];
   const keys = new Set<string>([...(subscription?.featureKeys || []), ...(subscription?.extraFeatureKeys || []), ...addonKeys]);
   return { subscription, featureKeys: [...keys], addonKeys };
-}
-
-/**
- * Dashboard module keys a school may open, or null = no restriction (the
- * default: enforcement off, or the school has no subscription in this
- * module). Core features are always on, so a school is never locked out of
- * its own data by a lapsed plan -- only add-on modules close.
- */
-export async function allowedModules(schoolId: string): Promise<string[] | null> {
-  const settings = await getSubSettings();
-  if (!settings.enforceFeatureAccess || !Types.ObjectId.isValid(schoolId)) return null;
-  const access = await schoolAccess(schoolId);
-  if (!access.subscription || access.subscription.status === "cancelled") return null;
-  const features = await SubFeature.find({ $or: [{ key: { $in: access.featureKeys } }, { isCore: true }] }).select("moduleKeys").lean();
-  return [...new Set(["dashboard", ...features.flatMap((f) => f.moduleKeys || [])])];
 }

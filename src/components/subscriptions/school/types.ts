@@ -1,4 +1,4 @@
-import type { InvoiceRecord, LicenseRecord, NotificationRecord, OrderItem, SubscriptionRecord } from "@/components/subscriptions/shared/types";
+import type { CategoryRecord, InvoiceRecord, LicenseRecord, NotificationRecord, OrderItem, SubscriptionRecord } from "@/components/subscriptions/shared/types";
 
 export type FeatureState = "included" | "addon" | "locked" | "coming_soon" | "unavailable";
 export type AddonCycle = "monthly" | "yearly" | "lifetime";
@@ -20,8 +20,10 @@ export interface SchoolFeature {
 export interface SchoolOverview {
   school: { name: string };
   subscription: SubscriptionRecord | null;
-  package: { _id: string; name: string; tagline: string; color: string; description: string } | null;
+  package: { _id: string; name: string; tagline: string; color: string; description: string; highlights?: string[]; badge?: string; icon?: string; iconImage?: string } | null;
   features: SchoolFeature[];
+  categories: CategoryRecord[];
+  openRequest: { toPackageName: string; billingCycle: string; createdAt: string } | null;
   licenses: LicenseRecord[];
   dueInvoices: Pick<InvoiceRecord, "_id" | "invoiceNo" | "total" | "dueDate" | "kind" | "issuedAt">[];
   openOrders: { _id: string; orderNo: string; total: number; items: OrderItem[]; status: string; createdAt: string; razorpayOrderId: string | null }[];

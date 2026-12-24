@@ -5,7 +5,7 @@ import { fail, handleError, isObjectId, ok } from "@/lib/subscriptions/http";
 import { uniqueSlug } from "@/lib/subscriptions/packages";
 import { SubPackage } from "@/models/subscriptions/SubPackage";
 
-// POST /api/superadmin/subscriptions/packages/:id/clone -- a draft copy.
+// POST /api/superadmin/subscriptions/packages/:id/clone -- a draft copy ("Duplicate" in the UI).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const gate = await requireSubAdmin(req);
   if ("error" in gate) return gate.error;
@@ -22,12 +22,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       tagline: src.tagline,
       description: src.description,
       color: src.color,
+      highlights: src.highlights ?? [],
+      badge: "",
+      icon: src.icon || "Sparkles",
+      iconImage: src.iconImage || "",
+      ctaLabel: src.ctaLabel || "",
+      notes: src.notes || "",
+      visibility: src.visibility || "public",
       monthlyPrice: src.monthlyPrice,
       yearlyPrice: src.yearlyPrice,
       featureKeys: src.featureKeys,
       status: "draft",
       isPopular: false,
-      maxUsers: src.maxUsers,
       sortOrder: (src.sortOrder || 0) + 1,
     });
     await audit(gate.actor, "package.cloned", "package", String(copy._id), `${src.name} cloned as ${copy.name}`);

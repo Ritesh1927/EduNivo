@@ -1,5 +1,7 @@
 // Client-side record shapes returned by the subscription APIs.
 
+export type { CategoryRecord } from "@/lib/subscriptions/options";
+
 export interface FeatureRecord {
   _id: string;
   key: string;
@@ -14,7 +16,10 @@ export interface FeatureRecord {
   status: "active" | "inactive" | "coming_soon";
   visibility: "public" | "private";
   dependencies: string[];
-  moduleKeys: string[];
+  /** Dashboard pages this feature unlocks (prefixes, e.g. /dashboard/hostel). */
+  pagePaths: string[];
+  /** API routes this feature unlocks (prefixes, e.g. /api/hostel). */
+  apiPaths: string[];
   isCore: boolean;
   sortOrder: number;
   packages?: string[];
@@ -27,13 +32,21 @@ export interface PackageRecord {
   slug: string;
   tagline: string;
   description: string;
+  /** A preset name (blue, violet...) or a custom #rrggbb. */
   color: string;
+  highlights: string[];
+  badge: string;
+  icon: string;
+  /** Uploaded icon as a data URL; takes precedence over `icon`. */
+  iconImage: string;
+  ctaLabel: string;
+  notes: string;
+  visibility: "public" | "private";
   monthlyPrice: number;
   yearlyPrice: number;
   featureKeys: string[];
   status: "draft" | "published" | "archived";
   isPopular: boolean;
-  maxUsers: number | null;
   sortOrder: number;
   publishedAt: string | null;
   schools?: number;
@@ -175,5 +188,21 @@ export interface NotificationRecord {
   body: string;
   link: string;
   read: boolean;
+  createdAt: string;
+}
+
+export interface UpgradeRequestRecord {
+  _id: string;
+  schoolId: string;
+  schoolName: string;
+  fromPackageName: string;
+  toPackageId: string;
+  toPackageName: string;
+  billingCycle: "monthly" | "yearly";
+  message: string;
+  requestedByName: string;
+  status: "open" | "done" | "declined";
+  handledByName: string;
+  handledAt: string | null;
   createdAt: string;
 }

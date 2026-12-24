@@ -12,6 +12,7 @@ import { SubLicense } from "@/models/subscriptions/SubLicense";
 import { SubNotification } from "@/models/subscriptions/SubNotification";
 import { SubPackage } from "@/models/subscriptions/SubPackage";
 import { SubFeature } from "@/models/subscriptions/SubFeature";
+import { SubUpgradeRequest } from "@/models/subscriptions/SubUpgradeRequest";
 
 // GET /api/superadmin/subscriptions/dashboard -- KPIs and work queues.
 export async function GET(req: Request) {
@@ -88,6 +89,7 @@ export async function GET(req: Request) {
         recentOrders,
         feed,
         unreadFeed: await SubNotification.countDocuments({ audience: "admin", read: false }),
+        upgradeRequests: await SubUpgradeRequest.find({ status: "open" }).sort({ createdAt: -1 }).limit(8).lean(),
         enforceFeatureAccess: settings.enforceFeatureAccess,
       },
     });
