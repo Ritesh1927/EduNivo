@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if ("error" in auth) return auth.error;
 
   try {
-    const { name, pricePerUser, includedUsers, features, isActive } = await req.json();
+    const { name, pricePerUser, includedUsers, features, isActive, showOnPricing } = await req.json();
     if (!name) return NextResponse.json({ success: false, message: "Plan name is required." }, { status: 400 });
 
     await connectDB();
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       includedUsers: includedUsers || 2,
       features: features || [],
       isActive: isActive !== false,
+      showOnPricing: showOnPricing === true,
     });
     return NextResponse.json({ success: true, data: plan }, { status: 201 });
   } catch (err) {

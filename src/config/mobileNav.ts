@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Users, GraduationCap, UserRound, School, Link2, CalendarCheck,
   BookOpen, CalendarClock, ClipboardList, Library, IndianRupee, Megaphone, MessageSquare,
-  BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, Shield, UserCog, CreditCard,
+  BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, Shield, UserCog, CreditCard, LibraryBig,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getToken, type AuthUser, type UserRole } from "@/contexts/AuthContext";
@@ -24,6 +24,8 @@ export interface NavItem {
   badge?: "unread";
   pageKey?: string;
   featureKey?: string;
+  /** Teacher accounts only: shown just when they have library access (a non-teaching role's Library section, or a Power Role library power). */
+  needsLibraryAccess?: boolean;
 }
 
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
@@ -43,6 +45,8 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/study-materials", label: "Study Materials", icon: Library, section: "Academics", featureKey: "materials" },
 
     { href: "/dashboard/fees", label: "Fees", icon: IndianRupee, section: "Finance", featureKey: "fees" },
+
+    { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", featureKey: "library" },
 
     { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", featureKey: "notices" },
     { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", featureKey: "chat" },
@@ -69,6 +73,8 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/timetable", label: "Timetable", icon: CalendarClock, section: "Academics", pageKey: "pageTimetable", featureKey: "timetable" },
     { href: "/dashboard/study-materials", label: "Study Materials", icon: Library, section: "Academics", pageKey: "pageStudyMaterials", featureKey: "materials" },
 
+    { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", featureKey: "library", needsLibraryAccess: true },
+
     { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", pageKey: "pageNotices", featureKey: "notices" },
     { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", pageKey: "pageCommunication", featureKey: "chat" },
 
@@ -87,6 +93,8 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/progress", label: "Progress", icon: TrendingUp, section: "Academics", featureKey: "reports" },
 
     { href: "/dashboard/fees", label: "Fees", icon: IndianRupee, section: "Finance", featureKey: "fees" },
+
+    { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", featureKey: "library" },
 
     { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", featureKey: "notices" },
     { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", featureKey: "chat" },
@@ -136,6 +144,7 @@ export function useNavAccess(user: AuthUser): NavSection[] {
   const [allowedPages, setAllowedPages] = useState<string[] | null>(null);
   const [allowedFeatures, setAllowedFeatures] = useState<string[] | null>(null);
   const subscriptionAccess = useSubscriptionAccess(followsSubscription(user.role));
+  const [hasLibraryAccess, setHasLibraryAccess] = useState(false);
 
   useEffect(() => {
     if (user.role !== "teacher") return;
@@ -145,6 +154,23 @@ export function useNavAccess(user: AuthUser): NavSection[] {
       .then((res) => setAllowedPages(res.data.pages || []))
       .catch(() => setAllowedPages([]));
   }, [user.role, user.id]);
+
+  // Library link for staff accounts: a non-teaching role's Library section,
+  // or a teacher Power Role's library powers.
+  useEffect(() => {
+    if (user.role !== "teacher") return;
+    const token = getToken();
+    if (!token) return;
+    apiGet<{ success: boolean; data: { openSections?: string[]; teacherPowers?: Record<string, unknown> } }>("/roles/my-permissions", token)
+      .then((res) => {
+        const p = res.data.teacherPowers || {};
+        setHasLibraryAccess(
+          (res.data.openSections || []).includes("library") ||
+            ["libraryView", "libraryIssue", "libraryManage", "libraryFines", "libraryRules"].some((k) => p[k] === true),
+        );
+      })
+      .catch(() => setHasLibraryAccess(false));
+  }, [user.role]);
 
   useEffect(() => {
     if (user.role !== "schooladmin" && user.role !== "teacher" && user.role !== "parent") return;
@@ -157,6 +183,7 @@ export function useNavAccess(user: AuthUser): NavSection[] {
 
   const navItems = (NAV_BY_ROLE[user.role] || []).filter((item) => {
     if (item.pageKey && allowedPages && allowedPages.length > 0 && !allowedPages.includes(item.pageKey)) return false;
+    if (item.needsLibraryAccess && !hasLibraryAccess) return false;
     if (item.featureKey && allowedFeatures && allowedFeatures.length > 0 && !allowedFeatures.includes(item.featureKey)) return false;
     // Subscription module gate: null (the default) = no restriction.
     if (lockedPageFor(item.href, subscriptionAccess)) return false;

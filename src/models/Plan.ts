@@ -6,6 +6,8 @@ export interface IPlan extends Document {
   includedUsers: number;
   features: string[];
   isActive: boolean;
+  /** Listed on the public /pricing page. Off by default: a plan only shows there once a Super Admin allows it. */
+  showOnPricing: boolean;
 }
 
 const planSchema = new Schema<IPlan>(
@@ -15,6 +17,7 @@ const planSchema = new Schema<IPlan>(
     includedUsers: { type: Number, required: true, min: 1, default: 2 },
     features: { type: [String], default: [] },
     isActive: { type: Boolean, default: true },
+    showOnPricing: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

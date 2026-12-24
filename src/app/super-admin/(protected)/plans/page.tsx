@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Crown, Loader2, Pencil, Plus, Save, School, Star, Trash2, Users, Zap } from "lucide-react";
+import { Check, Crown, EyeOff, Globe, Loader2, Pencil, Plus, Save, School, Star, Trash2, Users, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,7 @@ const ALL_FEATURES = [
 ];
 
 const PLAN_ICONS: Record<string, typeof Star> = { free: Star, basic: Zap, standard: Crown, premium: Crown };
-const EMPTY_FORM = { name: "", pricePerUser: 0, includedUsers: 2, features: [] as string[], isActive: true };
+const EMPTY_FORM = { name: "", pricePerUser: 0, includedUsers: 2, features: [] as string[], isActive: true, showOnPricing: false };
 
 // Super Admin > School Management > Subscription Plans. Same requests as
 // before (list / create / update / delete); redesigned cards and editor.
@@ -81,7 +81,7 @@ export default function PlansManagementPage() {
 
   const openEdit = (plan: PlanRecord) => {
     setEditingPlan(plan);
-    setForm({ name: plan.name, pricePerUser: plan.pricePerUser, includedUsers: plan.includedUsers, features: [...plan.features], isActive: plan.isActive });
+    setForm({ name: plan.name, pricePerUser: plan.pricePerUser, includedUsers: plan.includedUsers, features: [...plan.features], isActive: plan.isActive, showOnPricing: !!plan.showOnPricing });
     setDialogOpen(true);
   };
 
@@ -166,7 +166,18 @@ export default function PlansManagementPage() {
                     </span>
                     <div>
                       <h3 className="font-heading text-[17px] font-bold text-foreground">{plan.name}</h3>
-                      <StatusPill status={plan.isActive ? "active" : "inactive"} className="mt-0.5" />
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <StatusPill status={plan.isActive ? "active" : "inactive"} />
+                        {plan.isActive && plan.showOnPricing ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                            <Globe className="h-3 w-3" /> On website
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            <EyeOff className="h-3 w-3" /> Hidden from website
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex gap-1">
@@ -252,6 +263,15 @@ export default function PlansManagementPage() {
                   <span className="block text-[12px] text-muted-foreground">Enable this plan for assignment to schools</span>
                 </span>
                 <Switch checked={form.isActive} onCheckedChange={(v) => setForm((f) => ({ ...f, isActive: v }))} aria-label="Active" />
+              </label>
+              <label className="flex items-center justify-between gap-4 rounded-xl bg-muted/50 px-4 py-3 ring-1 ring-border/60">
+                <span>
+                  <span className="block text-[13.5px] font-semibold">Show on website pricing</span>
+                  <span className="block text-[12px] text-muted-foreground">
+                    List this plan on the public Pricing page{form.isActive ? "" : " (only takes effect while the plan is Active)"}
+                  </span>
+                </span>
+                <Switch checked={form.showOnPricing} onCheckedChange={(v) => setForm((f) => ({ ...f, showOnPricing: v }))} aria-label="Show on website pricing" />
               </label>
             </section>
 

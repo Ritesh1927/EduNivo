@@ -8,6 +8,7 @@ import { InstallModal } from "@/components/pwa/InstallModal";
 import { UpdateBanner } from "@/components/pwa/UpdateBanner";
 import { APP_NAME } from "@/pwa/config";
 import { HOME_REDIRECT_SCRIPT } from "@/components/marketing/homeRedirectScript";
+import { VisitTracker } from "@/components/analytics/VisitTracker";
 
 // Self-hosted (latin subset, variable woff2 files in ./fonts) rather than
 // next/font/google: fetching from Google Fonts at build time failed
@@ -85,6 +86,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           for an attribute we never rendered and don't control. */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <AuthProvider>
+          {/* First-party visit analytics for Super Admin > Website > Visitors.
+              Renders nothing; first, so its effect runs before any page's. */}
+          <VisitTracker />
           {/* PWA install + update layer. Purely additive: renders nothing
               until the install dialog is opened or an update is waiting. */}
           <PWAProvider>

@@ -43,9 +43,12 @@ export function AdminPageHeader({
   );
 }
 
-/** Card section with optional header row. */
+/**
+ * Card section with optional header row. `wrapActions` moves wide actions
+ * (tabs) below the title when both don't fit, instead of squeezing the title.
+ */
 export function AdminPanel({
-  title, description, icon: Icon, actions, children, className, bodyClassName,
+  title, description, icon: Icon, actions, children, className, bodyClassName, wrapActions,
 }: {
   title?: string;
   description?: string;
@@ -54,12 +57,13 @@ export function AdminPanel({
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  wrapActions?: boolean;
 }) {
   return (
     <section className={cn(SURFACE, "overflow-hidden", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-3 border-b border-border/60 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className={cn("flex items-start justify-between gap-3 border-b border-border/60 px-5 py-4", wrapActions && "flex-wrap")}>
+          <div className={cn("flex min-w-0 items-center gap-2.5", wrapActions && "flex-1 basis-44")}>
             {Icon && (
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Icon className="h-4 w-4" />

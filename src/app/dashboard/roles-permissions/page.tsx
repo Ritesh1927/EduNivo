@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   Shield, Plus, Loader2, Save, Trash2, Users, Pencil, X, Check, Zap,
   GraduationCap, UserRound, School, Link2, CalendarCheck, ClipboardList, BookOpen,
-  CalendarClock, Library, IndianRupee, Megaphone, MessageSquare, BarChart3, Trophy, Brain,
+  CalendarClock, Library, LibraryBig, IndianRupee, Megaphone, MessageSquare, BarChart3, Trophy, Brain,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,7 +18,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PageLoader } from "@/components/PageLoader";
 import { EmptyState, EmptyStateCompact } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
-import { ROLE_SECTIONS, buildEmptySections, TEACHER_POWERS, buildEmptyTeacherPowers, type SectionAction, type TeacherPowerKey } from "@/lib/roles";
+import { ROLE_SECTIONS, buildEmptySections, TEACHER_POWERS, TEACHER_LIBRARY_POWERS, buildEmptyTeacherPowers, type SectionAction, type TeacherPowerKey, type TeacherLibraryPowerKey } from "@/lib/roles";
 import type { ISectionPermission, ITeacherPowers, RoleType } from "@/models/Role";
 import { STAGE_KEYS, STAGE_LABELS, classifyStage, type StageKey } from "@/lib/classStage";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   timetable: CalendarClock,
   studyMaterials: Library,
   fees: IndianRupee,
+  library: LibraryBig,
   notices: Megaphone,
   communication: MessageSquare,
   reports: BarChart3,
@@ -187,6 +188,20 @@ export default function RolesPermissionsPage() {
 
   const togglePower = (key: TeacherPowerKey) => {
     setTeacherPowers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Library powers aren't stage-scoped. Any deeper one needs "open the
+  // library", so ticking one ticks that too, and unticking "open" clears
+  // the rest -- same cascade as a section's Open chip.
+  const toggleLibraryPower = (key: TeacherLibraryPowerKey) => {
+    setTeacherPowers((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (key !== "libraryView" && next[key]) next.libraryView = true;
+      if (key === "libraryView" && !next.libraryView) {
+        for (const p of TEACHER_LIBRARY_POWERS) next[p.key] = false;
+      }
+      return next;
+    });
   };
 
   const save = async () => {
@@ -367,6 +382,7 @@ export default function RolesPermissionsPage() {
                   editable={editable}
                   onToggleStage={toggleStage}
                   onTogglePower={togglePower}
+                  onToggleLibraryPower={toggleLibraryPower}
                 />
               ) : (
               <div className="p-4 space-y-3">
@@ -492,12 +508,14 @@ function TeacherPowersEditor({
   editable,
   onToggleStage,
   onTogglePower,
+  onToggleLibraryPower,
 }: {
   teacherPowers: ITeacherPowers;
   classes: ClassOption[];
   editable: boolean;
   onToggleStage: (stage: StageKey) => void;
   onTogglePower: (key: TeacherPowerKey) => void;
+  onToggleLibraryPower: (key: TeacherLibraryPowerKey) => void;
 }) {
   // Group real classes by stage for a live preview, and collect anything
   // that doesn't classify -- surfaced as a warning, never silently included
@@ -562,6 +580,27 @@ function TeacherPowersEditor({
           ))}
         </div>
         {!hasScope && <p className="text-[11px] text-muted-foreground mt-2">Tick at least one stage above to enable these.</p>}
+      </div>
+
+      <div className="rounded-[14px] bg-card shadow-[0_0_0_1px_rgba(15,23,42,0.07)] px-4 py-3.5">
+        <p className="flex items-center gap-2 text-sm font-semibold text-foreground mb-1">
+          <LibraryBig className="h-4 w-4 text-primary" /> Library
+        </p>
+        <p className="text-xs text-muted-foreground mb-2.5">
+          For a teacher who runs or helps at the school library. These don&apos;t depend on the stages above — the library is one desk for the whole school.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {TEACHER_LIBRARY_POWERS.map((power) => (
+            <PermissionChip
+              key={power.key}
+              label={power.label}
+              checked={teacherPowers[power.key] === true}
+              locked={!editable}
+              variant={power.key === "libraryView" ? "action" : "extra"}
+              onToggle={() => onToggleLibraryPower(power.key)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

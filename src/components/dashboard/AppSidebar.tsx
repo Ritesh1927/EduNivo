@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Users, GraduationCap, UserRound, School, Link2, CalendarCheck,
   BookOpen, CalendarClock, ClipboardList, Library, IndianRupee, Megaphone, MessageSquare,
-  BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, LogOut, Shield, UserCog, BookOpenCheck,
+  BarChart3, Trophy, Brain, Activity, Settings, TrendingUp, LogOut, Shield, UserCog, BookOpenCheck, LibraryBig,
   GraduationCap as Logo, CreditCard,
 } from "lucide-react";
 import {
@@ -29,7 +29,11 @@ interface NavItem {
   featureKey?: string;
   /** Role-system key (src/lib/roles.ts ROLE_SECTIONS) -- non-teaching staff nav only. */
   roleSectionKey?: string;
+  /** Teaching staff only: shown just when their Power Role grants a library power. */
+  needsLibraryPower?: boolean;
 }
+
+const LIBRARY_POWER_KEYS = ["libraryView", "libraryIssue", "libraryManage", "libraryFines", "libraryRules"] as const;
 
 // Full candidate nav for non-teaching staff, independent of NAV_BY_ROLE.teacher
 // (which omits Staff/Parents/Fees/Subject & Class entirely -- a classroom
@@ -53,6 +57,8 @@ const STAFF_NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/study-materials", label: "Study Materials", icon: Library, section: "Academics", roleSectionKey: "studyMaterials", featureKey: "materials" },
 
   { href: "/dashboard/fees", label: "Fees", icon: IndianRupee, section: "Finance", roleSectionKey: "fees", featureKey: "fees" },
+
+  { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", roleSectionKey: "library", featureKey: "library" },
 
   { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", roleSectionKey: "notices", featureKey: "notices" },
   { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", roleSectionKey: "communication", featureKey: "chat" },
@@ -80,6 +86,8 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
 
     { href: "/dashboard/fees", label: "Fees", icon: IndianRupee, section: "Finance", featureKey: "fees" },
 
+    { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", featureKey: "library" },
+
     { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", featureKey: "notices" },
     { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", featureKey: "chat" },
 
@@ -105,6 +113,8 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/timetable", label: "Timetable", icon: CalendarClock, section: "Academics", pageKey: "pageTimetable", featureKey: "timetable" },
     { href: "/dashboard/study-materials", label: "Study Materials", icon: Library, section: "Academics", pageKey: "pageStudyMaterials", featureKey: "materials" },
 
+    { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", featureKey: "library", needsLibraryPower: true },
+
     { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", pageKey: "pageNotices", featureKey: "notices" },
     { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", pageKey: "pageCommunication", featureKey: "chat" },
 
@@ -123,6 +133,8 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { href: "/dashboard/progress", label: "Progress", icon: TrendingUp, section: "Academics", featureKey: "reports" },
 
     { href: "/dashboard/fees", label: "Fees", icon: IndianRupee, section: "Finance", featureKey: "fees" },
+
+    { href: "/dashboard/library", label: "Library", icon: LibraryBig, section: "Library", featureKey: "library" },
 
     { href: "/dashboard/notices", label: "Notices", icon: Megaphone, section: "Communication", featureKey: "notices" },
     { href: "/dashboard/chat", label: "Communication", icon: MessageSquare, section: "Communication", badge: "unread", featureKey: "chat" },
@@ -172,7 +184,7 @@ interface LicenseResponse {
 
 interface MyRolePermissionsResponse {
   success: boolean;
-  data: { openSections: string[]; sections: Record<string, unknown> };
+  data: { openSections: string[]; sections: Record<string, unknown>; teacherPowers?: Record<string, unknown> };
 }
 
 export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; unreadCount: number; onLogout: () => void }) {
@@ -182,6 +194,7 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
   const [allowedFeatures, setAllowedFeatures] = useState<string[] | null>(null);
   const [openSections, setOpenSections] = useState<string[] | null>(null);
   const subscriptionAccess = useSubscriptionAccess(followsSubscription(user.role));
+  const [hasLibraryPower, setHasLibraryPower] = useState(false);
 
   useEffect(() => {
     // Non-teaching staff use the Role system (fetched below) instead --
@@ -195,13 +208,21 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
   }, [user.role, user.id, isNonTeachingStaff]);
 
   useEffect(() => {
-    if (!isNonTeachingStaff) return;
+    if (user.role !== "teacher") return;
     const token = getToken();
     if (!token) return;
+    // Non-teaching staff: their role's open sections drive the whole nav.
+    // Teaching staff: only the Library link depends on it (a Power Role
+    // library power) -- everything else stays on the pageKey path above.
     apiGet<MyRolePermissionsResponse>("/roles/my-permissions", token)
-      .then((res) => setOpenSections(res.data.openSections || []))
-      .catch(() => setOpenSections([]));
-  }, [isNonTeachingStaff]);
+      .then((res) => {
+        if (isNonTeachingStaff) setOpenSections(res.data.openSections || []);
+        else setHasLibraryPower(LIBRARY_POWER_KEYS.some((k) => res.data.teacherPowers?.[k] === true));
+      })
+      .catch(() => {
+        if (isNonTeachingStaff) setOpenSections([]);
+      });
+  }, [user.role, isNonTeachingStaff]);
 
   useEffect(() => {
     if (user.role !== "schooladmin" && user.role !== "teacher" && user.role !== "parent") return;
@@ -223,6 +244,8 @@ export function AppSidebar({ user, unreadCount, onLogout }: { user: AuthUser; un
     if (isNonTeachingStaff) {
       if (item.roleSectionKey && !(openSections || []).includes(item.roleSectionKey)) return false;
     } else if (item.pageKey && allowedPages && allowedPages.length > 0 && !allowedPages.includes(item.pageKey)) {
+      return false;
+    } else if (item.needsLibraryPower && !hasLibraryPower) {
       return false;
     }
     if (item.featureKey && allowedFeatures && allowedFeatures.length > 0 && !allowedFeatures.includes(item.featureKey)) return false;

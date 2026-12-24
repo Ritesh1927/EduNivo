@@ -90,6 +90,16 @@ export interface IAdmin extends Document {
       rejectionReason: string;
       connectedAt: Date | null;
     };
+    /** Library module rules -- written only by PATCH /api/library/settings (see src/lib/library.ts for defaults). */
+    library: {
+      loanDays: number;
+      maxBooksStudent: number;
+      maxBooksStaff: number;
+      maxBooksMember: number;
+      maxRenewals: number;
+      /** 0 = no overdue fines. */
+      finePerDay: number;
+    };
   };
   comparePassword(candidate: string): Promise<boolean>;
 }
@@ -164,6 +174,14 @@ const adminSchema = new Schema<IAdmin>(
         onboardingUrl: { type: String, default: "" },
         rejectionReason: { type: String, default: "" },
         connectedAt: { type: Date, default: null },
+      },
+      library: {
+        loanDays: { type: Number, default: 14, min: 1 },
+        maxBooksStudent: { type: Number, default: 2, min: 1 },
+        maxBooksStaff: { type: Number, default: 5, min: 1 },
+        maxBooksMember: { type: Number, default: 2, min: 1 },
+        maxRenewals: { type: Number, default: 2, min: 0 },
+        finePerDay: { type: Number, default: 0, min: 0 },
       },
     },
   },

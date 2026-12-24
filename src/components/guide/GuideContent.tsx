@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
-  BookOpen, CalendarCheck, CheckCircle2, ClipboardList, CreditCard, GraduationCap, IndianRupee, Landmark, Lock,
+  BookOpen, CalendarCheck, CheckCircle2, ClipboardList, CreditCard, GraduationCap, IndianRupee, Landmark, LibraryBig, Lock,
   LogIn, MessageSquare, Receipt, RefreshCw, School, Settings, ShieldCheck, Timer, UserPlus, Users, Wallet, XCircle,
 } from "lucide-react";
 import { Eyebrow, GradientText } from "@/components/marketing/ui";
@@ -17,6 +17,7 @@ const TOC = [
   { id: "fees", label: "Fees & payments" },
   { id: "year", label: "The educational year" },
   { id: "past-dues", label: "Past-year fees rule" },
+  { id: "library", label: "Library" },
   { id: "teacher", label: "Teacher" },
   { id: "parent", label: "Parent" },
   { id: "faq", label: "FAQ" },
@@ -196,7 +197,7 @@ export function GuideContent({ tocTopClass = "top-28" }: { tocTopClass?: string 
                     { title: "Next year begins", text: "Same start month, year + 1. Everything keeps working.", icon: CheckCircle2, tone: "good" },
                   ]}
                   no={[
-                    { title: "All changes freeze", text: "Nobody can add, edit or delete anything. Viewing still works.", icon: Lock, tone: "bad" },
+                    { title: "All changes freeze", text: "Nobody can add, edit or delete anything (the Library keeps lending). Viewing still works.", icon: Lock, tone: "bad" },
                     { title: "School Admin switches", text: "Settings → Academic → Switch Educational Year.", icon: RefreshCw },
                     { title: "Next year begins", text: "The freeze lifts at once.", icon: CheckCircle2, tone: "good" },
                   ]}
@@ -222,6 +223,7 @@ export function GuideContent({ tocTopClass = "top-28" }: { tocTopClass?: string 
                       <li>Students, staff, parents and classes</li>
                       <li>Scheduled exams and report history</li>
                       <li>Each student&apos;s yearly attendance %</li>
+                      <li>Library books, loans and fines</li>
                     </ul>
                   </div>
                 </div>
@@ -241,6 +243,26 @@ export function GuideContent({ tocTopClass = "top-28" }: { tocTopClass?: string 
                     { title: "Pay this year's fees as normal", icon: CheckCircle2, tone: "good" },
                   ]}
                 />
+              </Section>
+
+              <Section id="library" title="Library" lead="Lend books to students, staff and people from outside the school. Every physical copy has its own accession number, so you always know who has which copy.">
+                <FlowChart
+                  steps={[
+                    { title: "Add books", text: "Library → Books → Add book. Each copy gets an accession number, made for you or typed in.", icon: LibraryBig },
+                    { title: "Issue", text: "Issue book → pick the student, staff member or outside person → pick or scan the copy.", icon: UserPlus },
+                    { title: "Due date", text: "Set by the loan period in Rules (14 days to start). Overdue books show on the Desk.", icon: Timer, tone: "warn" },
+                    { title: "Return", text: "Return → scan or type the accession number. Any late fine is collected, waived or left pending.", icon: CheckCircle2, tone: "good" },
+                  ]}
+                />
+                <Bullets
+                  items={[
+                    ["Outside members", "People who aren't students or staff here. Register them while issuing: a name and phone number are enough."],
+                    ["Fines", "Off until you set a late fine per day under Library → Rules. A lost book is charged at its price, which you can change."],
+                    ["Who runs it", "Non-teaching staff: give their role the Library section in Roles & Permissions. Teachers: tick the Library powers in their Power Role."],
+                    ["Parents", "See the books their child has out and when each one is due."],
+                  ]}
+                />
+                <Note>The Library keeps working after the educational year ends, even while other changes are frozen. Books still need to come back.</Note>
               </Section>
 
               <Section id="teacher" title="Teacher: a typical day" lead="You only see your own classes and subjects.">
@@ -272,7 +294,7 @@ export function GuideContent({ tocTopClass = "top-28" }: { tocTopClass?: string 
               <Section id="faq" title="Frequently asked questions">
                 <div className="space-y-3">
                   <Faq q="Nobody can add or edit anything any more. Why?">
-                    The educational year has ended without being switched. The School Admin should go to Settings → Academic → Switch Educational Year. Everything works again straight away. Viewing data is never blocked.
+                    The educational year has ended without being switched. The School Admin should go to Settings → Academic → Switch Educational Year. Everything works again straight away. Viewing data is never blocked, and the Library keeps lending the whole time.
                   </Faq>
                   <Faq q="A parent can't pay this year's fee. Why?">
                     They still owe money from a past year. Open Fees → Student Lookup, find the student, and collect the old balance first.

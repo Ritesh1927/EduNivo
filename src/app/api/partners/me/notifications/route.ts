@@ -21,6 +21,7 @@ export async function GET(req: Request) {
   }
 }
 
+
 export async function PATCH(req: Request) {
   const gate = await requirePartner(req);
   if ("error" in gate) return gate.error;
